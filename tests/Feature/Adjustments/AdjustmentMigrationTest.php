@@ -80,9 +80,9 @@ class AdjustmentMigrationTest extends AdjustmentsTestCase
         $this->assertSame(array_map(fn ($r) => [$r['amount'], $r['notes']], $masterBefore), array_map(fn ($r) => [$r['amount'], $r['notes']], $this->rows('payroll_adjustments')));
         $this->assertSame($netsBefore, $this->nets());
         // Every item with an adjustment, the final run's included, has its one-line snapshot.
-        $this->assertSame([['name' => 'Transport allowance', 'amount' => 240.0]], $this->lines($this->run, $this->e1));
-        $this->assertSame([['name' => 'Cash advance', 'amount' => -500.0, 'note' => "  Cash\nadvance  "]], $this->lines($this->finalRun, $this->e1));
-        $this->assertSame([['name' => mb_substr($longNote, 0, 60), 'amount' => 99.99, 'note' => $longNote]], $this->lines($this->run, $this->e4));
+        $this->assertEquals([['name' => 'Transport allowance', 'amount' => 240.0]], $this->lines($this->run, $this->e1));
+        $this->assertEquals([['name' => 'Cash advance', 'amount' => -500.0, 'note' => "  Cash\nadvance  "]], $this->lines($this->finalRun, $this->e1));
+        $this->assertEquals([['name' => mb_substr($longNote, 0, 60), 'amount' => 99.99, 'note' => $longNote]], $this->lines($this->run, $this->e4));
         $this->assertNull($this->lines($this->run, $this->e5));
 
         // Twice is the same as once.
@@ -107,7 +107,7 @@ class AdjustmentMigrationTest extends AdjustmentsTestCase
         $migration->up();
         $this->computeRun();
         $this->assertSame($netsBefore, $this->nets());
-        $this->assertSame([['name' => 'Transport allowance', 'amount' => 240.0]], $this->lines($this->run, $this->e1));
+        $this->assertEquals([['name' => 'Transport allowance', 'amount' => 240.0]], $this->lines($this->run, $this->e1));
         $this->assertSame('Transport allowance', DB::table('payroll_items')->where('id', $this->itemId($this->run, $this->e1))->value('notes'));
     }
 

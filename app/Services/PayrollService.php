@@ -755,15 +755,16 @@ class PayrollService
         // Gross Pay = Basic Pay + OT Pay
         $grossPay = round($basePay + $otPay, 2);
 
-        // Look up any master adjustment for this (employee, cutoff) so it
-        // carries across recomputes and delete-and-recreate cycles.
-        $masterAdj = PayrollAdjustment::findFor(
+        // Look up the master adjustment lines for this (employee, cutoff) so they
+        // carry across recomputes and delete-and-recreate cycles; their sum is the adjustment.
+        $adjustmentRows = PayrollAdjustment::rowsFor(
             $employee->id,
             $run->cutoff_start->format('Y-m-d'),
             $run->cutoff_end->format('Y-m-d')
         );
-        $adjustmentAmount = $masterAdj ? (float) $masterAdj->amount : 0.0;
-        $adjustmentNotes  = $masterAdj?->notes;
+        $adjustmentLines  = PayrollAdjustment::snapshot($adjustmentRows);
+        $adjustmentAmount = PayrollAdjustment::sumOf($adjustmentLines);
+        $adjustmentNotes  = PayrollAdjustment::notesFor($adjustmentRows);
 
         // Final Pay = Gross Pay + Earnings - Deductions + Adjustments
         $finalPay = round($grossPay + $totalEarnings - $totalDeductions + $adjustmentAmount, 2);
@@ -793,6 +794,7 @@ class PayrollService
             'total_deductions'       => $totalDeductions,
             'gross_pay'              => $grossPay,
             'adjustments'            => $adjustmentAmount,
+            'adjustment_lines'       => $adjustmentLines,
             'final_pay'              => $finalPay,
             'notes'                  => $adjustmentNotes,
             'daily_breakdown'        => $dailyBreakdown,

@@ -137,12 +137,20 @@
             <span>&#8369;{{ number_format($item->base_pay, 2) }}</span>
         </div>
 
-        {{-- ADDITIONS Section (OT pay + earnings — everything ADDED on top of Basic Pay) --}}
+        {{-- ADDITIONS Section (OT pay + earnings + positive adjustment lines — everything ADDED on top of Basic Pay) --}}
         @php
             $earnings = $item->earnings_breakdown ?? [];
             $otPay = (float) ($item->ot_pay ?? 0);
             $otMinutes = (int) ($item->total_overtime_minutes ?? 0);
-            $hasAdditions = $otPay > 0 || count($earnings) > 0;
+
+            // Adjustment lines are shown where they act: a positive line is an addition, a negative one a deduction.
+            $adjLines = $item->adjustmentLines();
+            $adjAdditions = array_values(array_filter($adjLines, fn ($l) => (float) $l['amount'] > 0));
+            $adjDeductions = array_values(array_filter($adjLines, fn ($l) => (float) $l['amount'] < 0));
+            $adjAdditionsTotal = array_sum(array_map(fn ($l) => \App\Models\PayrollAdjustment::toCents($l['amount']), $adjAdditions)) / 100;
+            $adjDeductionsTotal = -array_sum(array_map(fn ($l) => \App\Models\PayrollAdjustment::toCents($l['amount']), $adjDeductions)) / 100;
+
+            $hasAdditions = $otPay > 0 || count($earnings) > 0 || count($adjAdditions) > 0;
 
             // Pull per-day OT breakdown from daily_breakdown so we can show
             // each day at its own rate when a rate change happened mid-cutoff.
@@ -191,15 +199,25 @@
         </div>
         @endforeach
 
+        @foreach($adjAdditions as $line)
+        <div class="payslip-row">
+            <span>{{ $line['name'] }}</span>
+            <span class="text-success">+&#8369;{{ number_format((float) $line['amount'], 2) }}</span>
+        </div>
+        @if(!empty($line['note']))
+        <div class="small text-muted ps-2 mb-1"><em>{{ $line['note'] }}</em></div>
+        @endif
+        @endforeach
+
         <div class="payslip-row" style="font-weight:600; border-top:1px solid #e9ecef; padding-top:4px; margin-top:4px;">
             <span>Total Additions</span>
-            <span class="text-success">+&#8369;{{ number_format($otPay + (float) ($item->total_earnings ?? 0), 2) }}</span>
+            <span class="text-success">+&#8369;{{ number_format($otPay + (float) ($item->total_earnings ?? 0) + $adjAdditionsTotal, 2) }}</span>
         </div>
         @endif
 
-        {{-- DEDUCTIONS Section (if any) --}}
+        {{-- DEDUCTIONS Section (benefit deductions + negative adjustment lines, if any) --}}
         @php $deductions = $item->deductions_breakdown ?? []; @endphp
-        @if(count($deductions) > 0)
+        @if(count($deductions) > 0 || count($adjDeductions) > 0)
         <div class="payslip-divider"></div>
         <div class="payslip-section-title"><i class="bi bi-dash-circle"></i> Deductions</div>
 
@@ -210,25 +228,20 @@
         </div>
         @endforeach
 
+        @foreach($adjDeductions as $line)
+        <div class="payslip-row">
+            <span>{{ $line['name'] }}</span>
+            <span class="text-danger">(&#8369;{{ number_format(abs((float) $line['amount']), 2) }})</span>
+        </div>
+        @if(!empty($line['note']))
+        <div class="small text-muted ps-2 mb-1"><em>{{ $line['note'] }}</em></div>
+        @endif
+        @endforeach
+
         <div class="payslip-row" style="font-weight:600; border-top:1px solid #e9ecef; padding-top:4px; margin-top:4px;">
             <span>Total Deductions</span>
-            <span class="text-danger">(&#8369;{{ number_format($item->total_deductions, 2) }})</span>
+            <span class="text-danger">(&#8369;{{ number_format((float) $item->total_deductions + $adjDeductionsTotal, 2) }})</span>
         </div>
-        @endif
-
-        {{-- ADJUSTMENTS (if any) --}}
-        @if(($item->adjustments ?? 0) != 0)
-        <div class="payslip-divider"></div>
-        <div class="payslip-section-title"><i class="bi bi-sliders"></i> Adjustments</div>
-        <div class="payslip-row">
-            <span>Manual Adjustment</span>
-            <span class="{{ $item->adjustments >= 0 ? 'text-success' : 'text-danger' }}">
-                {{ $item->adjustments >= 0 ? '+' : '' }}&#8369;{{ number_format($item->adjustments, 2) }}
-            </span>
-        </div>
-        @if($item->notes)
-        <div class="small text-muted ps-2 mb-1"><em>{{ $item->notes }}</em></div>
-        @endif
         @endif
 
         {{-- DAILY BREAKDOWN Section --}}

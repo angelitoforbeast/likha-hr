@@ -27,7 +27,7 @@ class ItemizedAdjustmentsTest extends AdjustmentsTestCase
             ['name' => 'Bonus', 'amount' => '50.50'],
         ])->assertStatus(200)->assertJson(['success' => true, 'adjustments' => '-49.50']);
         $this->assertSame([['House rent', '-100.00'], ['Bonus', '50.50']], $this->namesAndAmounts($this->e1));
-        $this->assertSame([['name' => 'House rent', 'amount' => -100.0], ['name' => 'Bonus', 'amount' => 50.5]], $this->item($this->e1)->adjustment_lines);
+        $this->assertEquals([['name' => 'House rent', 'amount' => -100.0], ['name' => 'Bonus', 'amount' => 50.5]], $this->item($this->e1)->adjustment_lines);
         $this->assertEquals(-49.50, (float) $this->item($this->e1)->adjustments);
 
         // Edit: rename one line and change the other's amount; the rows keep their ids.

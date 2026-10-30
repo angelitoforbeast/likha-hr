@@ -138,7 +138,8 @@
                         <td class="text-end {{ ($item->total_deductions ?? 0) > 0 ? 'text-danger' : '' }}">
                             {{ number_format($item->total_deductions ?? 0, 2) }}
                         </td>
-                        <td class="text-end adj-cell" id="adj-{{ $item->id }}">
+                        <td class="text-end adj-cell" id="adj-{{ $item->id }}"
+                            title="{{ collect($item->adjustmentLines())->map(fn ($l) => $l['name'] . ': ' . number_format((float) $l['amount'], 2))->implode(' | ') }}">
                             {{ number_format($item->adjustments, 2) }}
                         </td>
                         <td class="text-end fw-bold final-cell" id="final-{{ $item->id }}">
@@ -151,9 +152,9 @@
                             @if(!$run->isFinal())
                             <button class="btn btn-sm btn-outline-primary edit-adj-btn"
                                     data-item-id="{{ $item->id }}"
-                                    data-adj="{{ $item->adjustments }}"
-                                    data-notes="{{ $item->notes ?? '' }}"
-                                    title="Edit Adjustment">
+                                    data-employee="{{ $item->employee->display_name ?? '' }}"
+                                    data-lines="{{ json_encode($adjustmentLines[$item->employee_id] ?? []) }}"
+                                    title="Edit Adjustments">
                                 <i class="bi bi-pencil"></i>
                             </button>
                             @endif
@@ -203,26 +204,34 @@
     </div>
 </div>
 
-{{-- Adjustment Modal --}}
+{{-- Adjustment Modal: named, signed lines per employee (e.g. "House rent" -1000, "Bonus" +500) --}}
 @if(!$run->isFinal())
-<div class="modal fade" id="adjModal" tabindex="-1">
-    <div class="modal-dialog">
+<div class="modal fade" id="adjModal" tabindex="-1" aria-labelledby="adjModalTitle">
+    <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Adjustments</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div>
+                    <h5 class="modal-title" id="adjModalTitle">Edit Adjustments</h5>
+                    <div class="small text-muted" id="adj-employee"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="adj-item-id">
-                <div class="mb-3">
-                    <label class="form-label">Adjustments (+ bonus / - deduction)</label>
-                    <input type="number" step="0.01" class="form-control" id="adj-amount">
+                <p class="small text-muted mb-2">
+                    One line per item: a name and an amount in &#8369;. A positive amount is added to pay,
+                    a negative one is deducted (e.g. House rent -1000, Bonus 500).
+                </p>
+                <div id="adj-lines" class="d-flex flex-column gap-2"></div>
+                <p id="adj-empty" class="text-muted small mb-0">No adjustment lines.</p>
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="adj-add-line">
+                    <i class="bi bi-plus-lg"></i> Add line
+                </button>
+                <div class="d-flex justify-content-between border-top mt-3 pt-2 fw-semibold">
+                    <span>Total adjustment</span>
+                    <span>&#8369;<span id="adj-sum">0.00</span></span>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Notes</label>
-                    <textarea class="form-control" id="adj-notes" rows="2"></textarea>
-                </div>
-                <div id="adj-error" class="alert alert-danger d-none"></div>
+                <div id="adj-error" class="alert alert-danger d-none mt-2 mb-0"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -230,6 +239,28 @@
             </div>
         </div>
     </div>
+    <datalist id="adj-name-suggestions">@foreach($adjustmentNames as $suggestion)<option value="{{ $suggestion }}">@endforeach</datalist>
+    <template id="adj-line-template">
+        <div class="adj-line d-flex flex-wrap row g-2 align-items-start mx-0">
+            <div class="col-12 col-sm-7 ps-0">
+                <input type="text" class="form-control adj-name" maxlength="60" list="adj-name-suggestions"
+                       placeholder="Name, e.g. House rent" aria-label="Line name" autocomplete="off">
+            </div>
+            <div class="col col-sm-4 ps-0">
+                <div class="input-group">
+                    <span class="input-group-text">&#8369;</span>
+                    <input type="text" inputmode="decimal" class="form-control text-end adj-amount"
+                           placeholder="-1000.00" aria-label="Amount">
+                </div>
+            </div>
+            <div class="col-auto px-0">
+                <button type="button" class="btn btn-outline-danger adj-remove" aria-label="Remove line" title="Remove line">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+            <div class="col-12 ps-0 small text-danger adj-line-error d-none"></div>
+        </div>
+    </template>
 </div>
 @endif
 @endsection
@@ -240,21 +271,93 @@
 document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const runId = {{ $run->id }};
+    const MAX_CENTS = 100000000; // ₱1,000,000.00 per line, the same bound the server enforces
+    const linesBox = document.getElementById('adj-lines');
+    const template = document.getElementById('adj-line-template');
+    const errorBox = document.getElementById('adj-error');
+    let currentButton = null;
+
+    const money = cents => (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Amounts are read as centavos so the shown total matches the server's sum exactly.
+    function toCents(text) {
+        const value = String(text).trim().replace(/,/g, '');
+        if (!/^-?\d+(\.\d{1,2})?$/.test(value)) return null;
+        return Math.round(parseFloat(value) * 100);
+    }
+
+    function refresh() {
+        let sum = 0;
+        const rows = linesBox.querySelectorAll('.adj-line');
+        rows.forEach(row => {
+            const cents = toCents(row.querySelector('.adj-amount').value);
+            if (cents !== null) sum += cents;
+        });
+        document.getElementById('adj-sum').textContent = money(sum);
+        document.getElementById('adj-empty').classList.toggle('d-none', rows.length > 0);
+    }
+
+    // Built with DOM properties only: a line name is staff-typed text and never becomes HTML.
+    function addLine(line) {
+        const row = template.content.firstElementChild.cloneNode(true);
+        if (line.id) row.dataset.id = line.id;
+        row.querySelector('.adj-name').value = line.name || '';
+        row.querySelector('.adj-amount').value = line.amount || '';
+        row.querySelector('.adj-amount').addEventListener('input', refresh);
+        row.querySelector('.adj-remove').addEventListener('click', () => { row.remove(); refresh(); });
+        linesBox.appendChild(row);
+        refresh();
+        return row;
+    }
+
+    function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.remove('d-none');
+    }
+
+    function lineError(index, message) {
+        const row = linesBox.querySelectorAll('.adj-line')[index];
+        if (!row) return showError(message);
+        const box = row.querySelector('.adj-line-error');
+        box.textContent = message;
+        box.classList.remove('d-none');
+    }
+
+    function clearErrors() {
+        errorBox.classList.add('d-none');
+        linesBox.querySelectorAll('.adj-line-error').forEach(box => { box.textContent = ''; box.classList.add('d-none'); });
+    }
 
     document.querySelectorAll('.edit-adj-btn').forEach(btn => {
         btn.addEventListener('click', function() {
+            currentButton = this;
             document.getElementById('adj-item-id').value = this.dataset.itemId;
-            document.getElementById('adj-amount').value = this.dataset.adj;
-            document.getElementById('adj-notes').value = this.dataset.notes;
-            document.getElementById('adj-error').classList.add('d-none');
+            document.getElementById('adj-employee').textContent = this.dataset.employee;
+            linesBox.replaceChildren();
+            JSON.parse(this.dataset.lines || '[]').forEach(addLine);
+            clearErrors();
+            refresh();
             new bootstrap.Modal(document.getElementById('adjModal')).show();
         });
     });
 
+    document.getElementById('adj-add-line').addEventListener('click', () => addLine({}).querySelector('.adj-name').focus());
+
     document.getElementById('adj-save').addEventListener('click', function() {
+        clearErrors();
         const itemId = document.getElementById('adj-item-id').value;
-        const adjustments = document.getElementById('adj-amount').value;
-        const notes = document.getElementById('adj-notes').value;
+        const lines = [];
+        let ok = true;
+        linesBox.querySelectorAll('.adj-line').forEach((row, index) => {
+            const name = row.querySelector('.adj-name').value.trim();
+            const cents = toCents(row.querySelector('.adj-amount').value);
+            if (name === '') { ok = false; lineError(index, 'Every line needs a name.'); return; }
+            if (cents === null) { ok = false; lineError(index, 'Enter an amount with at most 2 decimals, e.g. -1000 or 500.50.'); return; }
+            if (cents === 0) { ok = false; lineError(index, 'An adjustment line cannot be zero.'); return; }
+            if (Math.abs(cents) > MAX_CENTS) { ok = false; lineError(index, 'An adjustment line cannot be more than ₱1,000,000.00 either way.'); return; }
+            lines.push({ id: row.dataset.id ? parseInt(row.dataset.id, 10) : null, name: name, amount: (cents / 100).toFixed(2) });
+        });
+        if (!ok) return;
 
         fetch(`/payroll/${runId}/adjustment`, {
             method: 'POST',
@@ -263,11 +366,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 'X-CSRF-TOKEN': csrfToken,
                 'Accept': 'application/json',
             },
-            body: JSON.stringify({
-                payroll_item_id: itemId,
-                adjustments: adjustments,
-                notes: notes,
-            })
+            body: JSON.stringify({ payroll_item_id: itemId, lines: lines })
         })
         .then(r => {
             if (r.status === 403) throw new Error('Payroll run is finalized.');
@@ -276,20 +375,21 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(data => {
             if (data.success) {
                 bootstrap.Modal.getInstance(document.getElementById('adjModal')).hide();
-                document.getElementById('adj-' + itemId).textContent = parseFloat(adjustments).toFixed(2);
+                const cell = document.getElementById('adj-' + itemId);
+                cell.textContent = money(Math.round(parseFloat(data.adjustments) * 100));
+                cell.title = data.lines.map(l => l.name + ': ' + money(Math.round(parseFloat(l.amount) * 100))).join(' | ');
                 document.getElementById('final-' + itemId).textContent = data.final_pay;
-                const btn = document.querySelector(`.edit-adj-btn[data-item-id="${itemId}"]`);
-                btn.dataset.adj = adjustments;
-                btn.dataset.notes = notes;
-            } else {
-                document.getElementById('adj-error').textContent = data.message || 'Error saving.';
-                document.getElementById('adj-error').classList.remove('d-none');
+                currentButton.dataset.lines = JSON.stringify(data.lines);
+                return;
             }
+            let shown = false;
+            Object.entries(data.errors || {}).forEach(([key, messages]) => {
+                const match = key.match(/^lines\.(\d+)\./);
+                if (match) { lineError(parseInt(match[1], 10), messages[0]); shown = true; }
+            });
+            if (!shown) showError(data.message || 'Error saving.');
         })
-        .catch(err => {
-            document.getElementById('adj-error').textContent = err.message || 'Network error.';
-            document.getElementById('adj-error').classList.remove('d-none');
-        });
+        .catch(err => showError(err.message || 'Network error.'));
     });
 });
 </script>

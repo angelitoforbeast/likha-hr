@@ -33,6 +33,7 @@ class PayrollItem extends Model
         'total_deductions',
         'gross_pay',
         'adjustments',
+        'adjustment_lines',
         'final_pay',
         'notes',
         'daily_breakdown',
@@ -60,6 +61,7 @@ class PayrollItem extends Model
         'total_deductions' => 'decimal:2',
         'gross_pay' => 'decimal:2',
         'adjustments' => 'decimal:2',
+        'adjustment_lines' => 'array',
         'final_pay' => 'decimal:2',
         'daily_breakdown' => 'array',
         'holiday_earnings_detail' => 'array',
@@ -87,5 +89,25 @@ class PayrollItem extends Model
             'early_deduction' => (float) $this->early_deduction,
             'net_basic' => (float) $this->base_pay,
         ];
+    }
+
+    /**
+     * The adjustment lines of this item for display: the snapshot, or for an item written before
+     * lines existed and never migrated, its single adjustment as one line named from its note.
+     */
+    public function adjustmentLines(): array
+    {
+        $lines = $this->adjustment_lines;
+        if (is_array($lines) && $lines !== []) {
+            return $lines;
+        }
+        if (PayrollAdjustment::toCents($this->adjustments) === 0) {
+            return [];
+        }
+
+        return [[
+            'name'   => PayrollAdjustment::nameFromNote($this->notes),
+            'amount' => PayrollAdjustment::centsToFloat(PayrollAdjustment::toCents($this->adjustments)),
+        ]];
     }
 }

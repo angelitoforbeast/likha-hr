@@ -121,7 +121,15 @@ class PayrollController extends Controller
             $run->cutoff_end->format('Y-m-d')
         );
 
-        return view('payroll.show', compact('run', 'items', 'totals', 'departments', 'pendingRequests'));
+        // The edit modal works on the master lines (not the snapshot), so it always shows what
+        // a save will change; names used before are offered while typing.
+        $adjustmentLines = $run->isFinal() ? collect() : PayrollAdjustment::linesForCutoff(
+            $run->cutoff_start->format('Y-m-d'),
+            $run->cutoff_end->format('Y-m-d')
+        )->map(fn ($rows) => PayrollAdjustment::forModal($rows));
+        $adjustmentNames = $run->isFinal() ? collect() : PayrollAdjustment::nameSuggestions();
+
+        return view('payroll.show', compact('run', 'items', 'totals', 'departments', 'pendingRequests', 'adjustmentLines', 'adjustmentNames'));
     }
 
     /**
@@ -156,14 +164,16 @@ class PayrollController extends Controller
     }
 
     /**
-     * Save an adjustment for a payroll item.
+     * Save the adjustment lines of one payroll item: the request carries the whole set of
+     * lines for that employee and cutoff ({id?, name, amount}); lines left out are removed.
      *
      * Dual-write:
-     *   1. Master payroll_adjustments (source of truth, keyed by
-     *      employee + cutoff — survives run deletion and recompute)
+     *   1. Master payroll_adjustments (source of truth, one row per line, keyed by
+     *      employee + cutoff — survives run deletion and recompute). Each create, update
+     *      and delete goes through the model so the audit log records who, when, old → new.
      *   2. payroll_items snapshot for THIS run (immediate feedback)
      * Other runs' snapshots are left alone; a Recompute is needed for
-     * them to pick up the new master value.
+     * them to pick up the new master lines.
      */
     public function saveAdjustment(Request $request, PayrollRun $run)
     {
@@ -172,52 +182,116 @@ class PayrollController extends Controller
         }
 
         $request->validate([
-            'payroll_item_id' => 'required|exists:payroll_items,id',
-            'adjustments'     => 'required|numeric',
-            'notes'           => 'nullable|string|max:1000',
+            'payroll_item_id' => 'required|integer',
+            'lines'           => 'present|array|max:' . PayrollAdjustment::MAX_LINES,
+            'lines.*'         => 'array',
+            'lines.*.id'      => 'nullable|integer|distinct',
+            // No control characters: a name is one line of text on a payslip and in a CSV header.
+            'lines.*.name'    => ['bail', 'required', 'string', 'max:' . PayrollAdjustment::MAX_NAME, 'regex:/^[^\x00-\x1F\x7F]*$/u'],
+            'lines.*.amount'  => ['bail', 'required', 'numeric', 'regex:/^-?\d+(\.\d{1,2})?$/', function ($attribute, $value, $fail) {
+                $cents = PayrollAdjustment::toCents($value);
+                if ($cents === 0) {
+                    $fail('An adjustment line cannot be zero.');
+                } elseif (abs($cents) > PayrollAdjustment::MAX_AMOUNT_CENTS) {
+                    $fail('An adjustment line cannot be more than ₱1,000,000.00 either way.');
+                }
+            }],
+        ], [
+            'lines.*.name.required' => 'Every line needs a name.',
+            'lines.*.name.max'      => 'A line name can be at most ' . PayrollAdjustment::MAX_NAME . ' characters.',
+            'lines.*.name.regex'    => 'A line name must be a single line of text.',
+            'lines.*.amount.regex'  => 'An amount can have at most 2 decimals.',
         ]);
 
         $item = PayrollItem::where('id', $request->payroll_item_id)
             ->where('payroll_run_id', $run->id)
             ->firstOrFail();
 
-        $adjustments = (float) $request->adjustments;
-        $notes       = $request->notes;
+        $cutoffStart = $run->cutoff_start->format('Y-m-d');
+        $cutoffEnd   = $run->cutoff_end->format('Y-m-d');
+        $wanted = collect($request->input('lines'))->map(fn ($line) => [
+            'id'     => isset($line['id']) ? (int) $line['id'] : null,
+            'name'   => trim((string) $line['name']),
+            'amount' => number_format(PayrollAdjustment::toCents($line['amount']) / 100, 2, '.', ''),
+        ]);
 
-        // Final Pay = Gross Pay + Earnings - Deductions + Adjustments
-        $finalPay = round(
-            (float) $item->gross_pay
-            + (float) $item->total_earnings
-            - (float) $item->total_deductions
-            + $adjustments,
-            2
-        );
+        $result = \DB::transaction(function () use ($item, $cutoffStart, $cutoffEnd, $wanted) {
+            $existing = PayrollAdjustment::where('employee_id', $item->employee_id)
+                ->whereDate('cutoff_start', $cutoffStart)
+                ->whereDate('cutoff_end', $cutoffEnd)
+                ->whereNotNull('name')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-        \DB::transaction(function () use ($item, $run, $adjustments, $notes, $finalPay) {
-            // 1. Master upsert — one row per (employee, cutoff)
-            PayrollAdjustment::updateOrCreate(
-                [
-                    'employee_id'  => $item->employee_id,
-                    'cutoff_start' => $run->cutoff_start->format('Y-m-d'),
-                    'cutoff_end'   => $run->cutoff_end->format('Y-m-d'),
-                ],
-                [
-                    'amount' => $adjustments,
-                    'notes'  => $notes,
-                ]
+            // A line id must be one of this employee's lines in this cutoff, never another's.
+            $foreign = $wanted->pluck('id')->filter()->reject(fn ($id) => $existing->has($id));
+            if ($foreign->isNotEmpty()) {
+                return null;
+            }
+
+            $keptIds = $wanted->pluck('id')->filter()->all();
+            foreach ($existing as $id => $row) {
+                if (!in_array($id, $keptIds, true)) {
+                    $row->delete();
+                }
+            }
+            foreach ($wanted as $line) {
+                if ($line['id'] !== null) {
+                    $row = $existing[$line['id']];
+                    $row->fill(['name' => $line['name'], 'amount' => $line['amount']]);
+                    // The old note named the line before it was itemized; once renamed it no longer applies.
+                    if ($row->isDirty('name')) {
+                        $row->notes = null;
+                    }
+                    $row->save();
+                } else {
+                    PayrollAdjustment::create([
+                        'employee_id'  => $item->employee_id,
+                        'cutoff_start' => $cutoffStart,
+                        'cutoff_end'   => $cutoffEnd,
+                        'name'         => $line['name'],
+                        'amount'       => $line['amount'],
+                    ]);
+                }
+            }
+
+            $rows = PayrollAdjustment::rowsFor($item->employee_id, $cutoffStart, $cutoffEnd);
+            $lines = PayrollAdjustment::snapshot($rows);
+            $adjustments = PayrollAdjustment::sumOf($lines);
+
+            // Final Pay = Gross Pay + Earnings - Deductions + Adjustments
+            $finalPay = round(
+                (float) $item->gross_pay
+                + (float) $item->total_earnings
+                - (float) $item->total_deductions
+                + $adjustments,
+                2
             );
 
-            // 2. Snapshot this run's payroll_item (other runs untouched)
+            // Snapshot this run's payroll_item (other runs untouched)
             $item->update([
-                'adjustments' => $adjustments,
-                'final_pay'   => max(0, $finalPay),
-                'notes'       => $notes,
+                'adjustments'      => $adjustments,
+                'adjustment_lines' => $lines,
+                'final_pay'        => max(0, $finalPay),
+                'notes'            => PayrollAdjustment::notesFor($rows),
             ]);
+
+            return ['rows' => $rows, 'adjustments' => $adjustments, 'final_pay' => max(0, $finalPay)];
         });
 
+        if ($result === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'A line does not belong to this employee and cutoff. Reload the page and try again.',
+            ], 422);
+        }
+
         return response()->json([
-            'success'   => true,
-            'final_pay' => number_format(max(0, $finalPay), 2),
+            'success'     => true,
+            'adjustments' => number_format($result['adjustments'], 2, '.', ''),
+            'final_pay'   => number_format($result['final_pay'], 2),
+            'lines'       => PayrollAdjustment::forModal($result['rows']),
         ]);
     }
 
@@ -275,21 +349,38 @@ class PayrollController extends Controller
 
         $filename = "payroll_run_{$run->id}_{$run->cutoff_start->format('Ymd')}_{$run->cutoff_end->format('Ymd')}.csv";
 
-        return response()->streamDownload(function () use ($items) {
+        // One column per distinct adjustment line name in the run, between Gross Pay and the
+        // Adjustments total; an employee's lines of the same name are added together.
+        $lineNames = $items->flatMap(fn ($item) => array_column($item->adjustmentLines(), 'name'))
+            ->unique()
+            ->sort(fn ($a, $b) => strcasecmp($a, $b) ?: strcmp($a, $b))
+            ->values()
+            ->all();
+
+        return response()->streamDownload(function () use ($items, $lineNames) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, [
+            fputcsv($handle, array_map([self::class, 'csvText'], array_merge([
                 'Employee', 'Department', 'Daily Rate',
                 'Req. Mandays', 'Days Worked', 'Absent Days',
                 'Late Min', 'Early Min',
                 'Basic Pay', 'Late Ded.', 'Early Ded.', 'Absence Ded.',
                 'Earnings', 'Deductions',
-                'Gross Pay', 'Adjustments', 'Final Pay', 'Notes',
-            ]);
+                'Gross Pay',
+            ], $lineNames, ['Adjustments', 'Final Pay', 'Notes'])));
 
             foreach ($items as $item) {
-                fputcsv($handle, [
-                    $item->employee->display_name ?? '',
-                    $item->employee->department->name ?? '—',
+                $byName = [];
+                foreach ($item->adjustmentLines() as $line) {
+                    $byName[$line['name']] = ($byName[$line['name']] ?? 0) + PayrollAdjustment::toCents($line['amount']);
+                }
+                $lineCells = array_map(
+                    fn ($name) => isset($byName[$name]) ? number_format($byName[$name] / 100, 2) : '',
+                    $lineNames
+                );
+
+                fputcsv($handle, array_merge([
+                    self::csvText($item->employee->display_name ?? ''),
+                    self::csvText($item->employee->department->name ?? '—'),
                     number_format($item->daily_rate, 2),
                     $item->required_mandays,
                     $item->days_worked,
@@ -303,16 +394,28 @@ class PayrollController extends Controller
                     number_format($item->total_earnings ?? 0, 2),
                     number_format($item->total_deductions ?? 0, 2),
                     number_format($item->gross_pay ?? 0, 2),
+                ], $lineCells, [
                     number_format($item->adjustments, 2),
                     number_format($item->final_pay, 2),
-                    $item->notes ?? '',
-                ]);
+                    self::csvText($item->notes ?? ''),
+                ]));
             }
 
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv',
         ]);
+    }
+
+    /**
+     * Text typed by staff (names, notes) goes into the CSV as text, never as a formula: a cell
+     * starting with =, +, -, @, tab or carriage return would be run by a spreadsheet when opened.
+     */
+    private static function csvText(?string $value): string
+    {
+        $value = (string) $value;
+
+        return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
     }
 
     /**

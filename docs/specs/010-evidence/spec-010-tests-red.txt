@@ -1,0 +1,11 @@
+$ php vendor/bin/phpunit --testdox tests/Feature/Adjustments   (tests first, before the code)
+ ✘ S-010.5 each non-zero single adjustment becomes one line named from its note; nets before and after are identical; up() twice is a no-op; down() restores the single values
+ ✘ S-010.5b down() after itemizing folds the lines of each employee and cutoff into one row with their sum, so the old code pays the same
+ ✘ S-010.1 lines are added, edited and removed per employee; the run page modal shows them, their sum and name suggestions
+ ✘ S-010.2 net pay is the untouched computation plus the sum of the lines; run page, payslip, print and CSV agree to the centavo
+ ✘ S-010.3 payslip lists positive lines under Additions and negative ones under Deductions; CSV has a column per line name; names are escaped and formula-guarded
+ ✘ S-010.4 lines survive Recompute and delete-and-recreate; a FINAL run refuses changes and keeps them
+ ✘ S-010.6 every add, edit and remove is in the audit log with who, when, old and new
+ ✘ S-010.7 a line without a name, with a zero, oversized or over-precise amount, or of another employee is refused server-side and nothing changes
+ ✘ S-010.8 the modal is usable at phone width: full screen below 576 px, line rows wrap, no fixed widths
+Tests: 9, Assertions: 18, Errors: 3, Failures: 6.

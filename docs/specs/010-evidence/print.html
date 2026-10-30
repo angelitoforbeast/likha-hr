@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Payroll Run #1</title>
+    <style>
+        body { font-family: Arial, sans-serif; font-size: 10px; margin: 20px; }
+        h2 { text-align: center; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ccc; padding: 3px 5px; }
+        th { background: #f0f0f0; font-weight: bold; text-align: center; font-size: 9px; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .text-danger { color: #dc3545; }
+        .text-success { color: #198754; }
+        .total-row { background: #f0f0f0; font-weight: bold; }
+        .formula { font-size: 9px; color: #666; margin-top: 10px; }
+        @media print {
+            @page { size: landscape; margin: 8mm; }
+            body { margin: 0; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+    <h2>Payroll Summary</h2>
+    <div class="subtitle">
+        Run #1 |
+        Oct 01 — Oct 15, 2026 |
+        Status: DRAFT |
+        Generated: Oct 31, 2026 00:44
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th class="text-left">Employee</th>
+                <th>Dept</th>
+                <th>Rate</th>
+                <th>Req.</th>
+                <th>Worked</th>
+                <th>Absent</th>
+                <th>Late</th>
+                <th>UT</th>
+                <th>Basic Pay</th>
+                <th>Earnings</th>
+                <th>Deductions</th>
+                <th>Adjust.</th>
+                <th>NET PAY</th>
+            </tr>
+        </thead>
+        <tbody>
+                        <tr>
+                <td class="text-left">Employee One</td>
+                <td class="text-center">—</td>
+                <td class="text-right">520.00</td>
+                <td class="text-center">15</td>
+                <td class="text-center">10</td>
+                <td class="text-center text-danger">5</td>
+                <td class="text-center">3</td>
+                <td class="text-center">0</td>
+                <td class="text-right">5,196.75</td>
+                <td class="text-right text-success">0.00</td>
+                <td class="text-right text-danger">300.00</td>
+                <td class="text-right">-474.50</td>
+                <td class="text-right"><strong>4,422.25</strong></td>
+            </tr>
+                        <tr>
+                <td class="text-left">Employee Two</td>
+                <td class="text-center">—</td>
+                <td class="text-right">520.00</td>
+                <td class="text-center">15</td>
+                <td class="text-center">9</td>
+                <td class="text-center text-danger">6</td>
+                <td class="text-center">0</td>
+                <td class="text-center">0</td>
+                <td class="text-right">4,680.00</td>
+                <td class="text-right text-success">0.00</td>
+                <td class="text-right text-danger">0.00</td>
+                <td class="text-right">230.00</td>
+                <td class="text-right"><strong>4,910.00</strong></td>
+            </tr>
+                    </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td class="text-left" colspan="8">TOTALS (2 employees)</td>
+                <td class="text-right">9,876.75</td>
+                <td class="text-right text-success">0.00</td>
+                <td class="text-right text-danger">300.00</td>
+                <td class="text-right">-244.50</td>
+                <td class="text-right">9,332.25</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="formula">
+        <strong>Formula:</strong>
+        Basic Pay = (Rate × Req. Days) − Absences − Late − Undertime |
+        NET PAY = Basic Pay + Earnings − Deductions + Adjustments
+    </div>
+</body>
+</html>

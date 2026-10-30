@@ -1,0 +1,57 @@
+<div class="modal fade" id="adjModal" tabindex="-1" aria-labelledby="adjModalTitle">
+    <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="adjModalTitle">Edit Adjustments</h5>
+                    <div class="small text-muted" id="adj-employee"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="adj-item-id">
+                <p class="small text-muted mb-2">
+                    One line per item: a name and an amount in &#8369;. A positive amount is added to pay,
+                    a negative one is deducted (e.g. House rent -1000, Bonus 500).
+                </p>
+                <div id="adj-lines" class="d-flex flex-column gap-2"></div>
+                <p id="adj-empty" class="text-muted small mb-0">No adjustment lines.</p>
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="adj-add-line">
+                    <i class="bi bi-plus-lg"></i> Add line
+                </button>
+                <div class="d-flex justify-content-between border-top mt-3 pt-2 fw-semibold">
+                    <span>Total adjustment</span>
+                    <span>&#8369;<span id="adj-sum">0.00</span></span>
+                </div>
+                <div id="adj-error" class="alert alert-danger d-none mt-2 mb-0"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="adj-save">Save</button>
+            </div>
+        </div>
+    </div>
+    <datalist id="adj-name-suggestions"><option value="&lt;script&gt;alert(1)&lt;/script&gt;"><option value="=HYPERLINK(&quot;http://x&quot;)"><option value="Bonus"><option value="House rent"><option value="Transport allowance"></datalist>
+    <template id="adj-line-template">
+        <div class="adj-line d-flex flex-wrap row g-2 align-items-start mx-0">
+            <div class="col-12 col-sm-7 ps-0">
+                <input type="text" class="form-control adj-name" maxlength="60" list="adj-name-suggestions"
+                       placeholder="Name, e.g. House rent" aria-label="Line name" autocomplete="off">
+            </div>
+            <div class="col col-sm-4 ps-0">
+                <div class="input-group">
+                    <span class="input-group-text">&#8369;</span>
+                    <input type="text" inputmode="decimal" class="form-control text-end adj-amount"
+                           placeholder="-1000.00" aria-label="Amount">
+                </div>
+            </div>
+            <div class="col-auto px-0">
+                <button type="button" class="btn btn-outline-danger adj-remove" aria-label="Remove line" title="Remove line">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+            <div class="col-12 ps-0 small text-danger adj-line-error d-none"></div>
+        </div>
+    </template>
+</div>
+    

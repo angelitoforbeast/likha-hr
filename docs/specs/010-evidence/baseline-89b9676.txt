@@ -1,0 +1,4 @@
+$ php vendor/bin/phpunit   (on 89b9676, before any code)
+Time: 00:54.548, Memory: 68.00 MB
+
+OK (319 tests, 2928 assertions)

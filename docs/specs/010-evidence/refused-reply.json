@@ -1,0 +1,17 @@
+{
+    "status": 422,
+    "body": {
+        "message": "Every line needs a name. (and 2 more errors)",
+        "errors": {
+            "lines.0.name": [
+                "Every line needs a name."
+            ],
+            "lines.0.amount": [
+                "An adjustment line cannot be zero."
+            ],
+            "lines.1.amount": [
+                "An adjustment line cannot be more than ₱1,000,000.00 either way."
+            ]
+        }
+    }
+}

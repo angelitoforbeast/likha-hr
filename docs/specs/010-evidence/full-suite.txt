@@ -1,0 +1,4 @@
+$ php vendor/bin/phpunit   (on the branch, after the review fixes)
+Time: 01:12.394, Memory: 72.00 MB
+
+OK (330 tests, 3267 assertions)

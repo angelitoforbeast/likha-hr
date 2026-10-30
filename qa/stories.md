@@ -480,6 +480,31 @@ As HR and the CEO, we want a punch after midnight to be the time out of the day 
 | S-009.9 | happy (P2) | The calendar cell shows "01:11 AM (next day)" (raw value 01:11:00) and the attendance viewer shows "01:11 (next day)" | `OvernightDisplayTest::test_s_009_9_*` | Passed · 2026-10-31 · auto |
 | S-009.10 | negative | Given the existing suites, then they pass | full suite: 340 tests (319 before) | Passed · 2026-10-31 · auto |
 
+## Slice 010 – Payroll adjustments as itemized lines
+
+Slice 010: 12 passed, 0 failed, 0 blocked, 0 skipped, 0 not run (S-010.8 is checked in the HTML only; a real phone is an owner check)
+
+Tests live in `tests/Feature/Adjustments/` (`ItemizedAdjustmentsTest.php`, `AdjustmentMigrationTest.php`), on the fixtures of Slice 002 (`AdjustmentsTestCase` extends `ApprovalsTestCase`): the CEO C, HR H (no payroll access), employees E1 and E2 (520.00 a day) and the draft run for Oct 01–15. "Line" means one named, signed amount of an employee for a cutoff; "net" means `final_pay`.
+
+### S-010 An employee's adjustment in a payroll run is a set of named, signed lines (P1)
+As staff with payroll access, I want to enter several named adjustments per employee (e.g. House rent -1000, Bonus +500), so that the payslip shows each one and the net pay adds them up.
+Independent test: give E1 the lines House rent -100 and Bonus +50.50; E1's net is the untouched computation minus 49.50 everywhere it is shown.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-010.1 | happy | Given a computed run, when C saves House rent -100 and Bonus 50.50 for E1, then two lines exist and the item's adjustment is -49.50; renaming one and changing the other keeps their ids; leaving one out removes it; an empty set removes all; the run page has the modal with the lines (ids, names, amounts), the live sum, Add line, and the names used before in any cutoff as suggestions | `ItemizedAdjustmentsTest::test_s_010_1_add_edit_remove_lines` | Passed · 2026-10-31 · auto |
+| S-010.2 | happy | Given E1 (SSS 300) with lines -100 and +50.51 and E2 with +240, then E1's net = gross + earnings - deductions - 49.49 and E2's = … + 240, after the save and after a Compute; the run page cells and totals, the payslip NET PAY, the print totals and the CSV Final Pay / Adjustments agree to the centavo | `ItemizedAdjustmentsTest::test_s_010_2_net_and_totals` | Passed · 2026-10-31 · auto |
+| S-010.3 | happy | The payslip lists Bonus +50.50 and `<b>Meal</b>` +20 (escaped) under Additions, House rent (100.00) beside SSS Premium under Deductions, no "Manual Adjustment" row, and section totals that make Basic + Additions - Deductions = NET PAY; the CSV has one column per distinct name (sorted) between Gross Pay and Adjustments, blank where an employee has none, and names starting with = + - @ are prefixed with a quote | `ItemizedAdjustmentsTest::test_s_010_3_payslip_and_csv_layout` | Passed · 2026-10-31 · auto |
+| S-010.3b | edge | Lines named "1", "1.0" and "Final Pay" are three CSV columns ("Final Pay (adjustment)" for the last), every header is unique and the line columns add up to the Adjustments total | `ItemizedAdjustmentsTest::test_s_010_3b_csv_column_names` | Passed · 2026-10-31 · auto |
+| S-010.4 | happy | The lines, the adjustment and the net are the same after Recompute and after deleting the run and creating it again for the cutoff; once the run is FINAL a save is refused (403) and nothing changes, and the page has no edit button or modal | `ItemizedAdjustmentsTest::test_s_010_4_recompute_and_final_lock` | Passed · 2026-10-31 · auto |
+| S-010.5 | happy | Given the production shape (one row per employee and cutoff) with 240.00 "Transport allowance", -150.75 without a note, 99.99 with an 80-character note, a zero note-only row, and a FINAL run's items, when migrated, then each non-zero row is one line named from its note (first 60 characters, whitespace collapsed) or "Adjustment", the zero row is not a line, amounts, notes and every net are unchanged, the FINAL payslip shows its line; up() twice changes nothing; down() gives back the rows and items exactly; after up() again a Recompute gives the same nets | `AdjustmentMigrationTest::test_s_010_5_migration` | Passed · 2026-10-31 · auto |
+| S-010.5b | edge | Given E1 with two lines and E2 with one renamed line, down() leaves one row per employee and cutoff holding the sum (-49.50 with note "House rent: -100.00; Bonus: 50.50"), the nets unchanged and the unique key back | `AdjustmentMigrationTest::test_s_010_5b_down_after_itemizing` | Passed · 2026-10-31 · auto |
+| S-010.5c | edge | Given 2,500 old rows and 2,500 item snapshots with an adjustment, up() names every row and snapshots every item (none left behind past the first 1,000) | `AdjustmentMigrationTest::test_s_010_5c_migration_pages_through_all_rows` | Passed · 2026-10-31 · auto |
+| S-010.6 | happy | Adding, editing and removing a line writes "created", "updated" (old and new name and amount) and "deleted" audit entries by C at the time of the save; a save that changes nothing writes none | `ItemizedAdjustmentsTest::test_s_010_6_audit` | Passed · 2026-10-31 · auto |
+| S-010.7 | negative | An empty, blank, 61-character, multi-line, bidi-override, zero-width or no-break-space-only name; a zero, 0.00, 0.001, 1.005, 1,000,000.01, -1,000,000.01, 8-digit, 18-digit, non-numeric or missing amount; a line id of another employee or cutoff; the same id twice; a good line beside a bad one; 51 lines; no lines key; a user without payroll access: each is refused (422 or 403) and nothing changes. 60 characters, ±1,000,000.00, 0.01 and "Pamasahe – Niño (Oct)" are accepted | `ItemizedAdjustmentsTest::test_s_010_7_validation` | Passed · 2026-10-31 · auto |
+| S-010.8 | edge | Given a phone, then the modal is full screen below 576 px, each line row wraps (name full width, amount and remove below), the amount field opens the decimal keypad, and nothing in the modal sets a width | rendered HTML in `docs/specs/010-evidence/`; `ItemizedAdjustmentsTest::test_s_010_8_phone_width` | Passed · 2026-10-31 · auto |
+| S-010.9 | negative | Given the existing suites, then they pass unchanged | full suite: 330 tests | Passed · 2026-10-31 · auto |
+
 ## Slice 011 – The raw punches of a day include its overnight time out
 
 Slice 011: 15 passed, 0 failed, 0 blocked, 0 skipped
@@ -561,6 +586,7 @@ As the owner, I want a daily rate saved by HR or an admin to wait for my approva
 - [ ] S-007.9 The shift change card on a real phone (390 px, with the site styles): no sideways scroll, "See each day" opens (staging)
 - [ ] S-007.10 HR adds a shift assignment on a profile, it shows as pending there, and the CEO approves it from Approvals (staging)
 - [ ] S-009.1 After deploy, the repair dry run on production lists the live Oct 16 day; the owner decides on --apply (production)
+- [ ] S-010.8 The Edit Adjustments modal on a real phone (390 px, with the site styles): add, edit and remove a line, no sideways scroll (staging)
 - [ ] S-011.1 After deploy, the Raw Punches of the live Oct 16 day on the calendar list the 1:11 AM punch as "(next day)" and count 4 (production)
 - [ ] S-012.14 On the office PC after install: restart it, sign in to nobody, and within 2 minutes the Import page shows "Office PC: in contact" (office PC)
 - [ ] S-012.6 The first 06:00 clock check on the real device: the log says "device clock set" and the device shows the right time (office PC)

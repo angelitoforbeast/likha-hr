@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="Xyui9Z8mfEaO2fL9JB4RbaMmldcvLv9jA2kRfpRi">
+    <title>Payroll Run #1</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; }
+        .sidebar {
+            height: 100vh;
+            background: #212529;
+            color: #fff;
+            width: 250px;
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 100;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,.3) transparent;
+        }
+        .sidebar::-webkit-scrollbar { width: 6px; }
+        .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3); border-radius: 3px; }
+        .sidebar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.5); }
+        .sidebar .nav-link { color: rgba(255,255,255,.7); padding: .75rem 1.25rem; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { color: #fff; background: rgba(255,255,255,.1); }
+        .sidebar .nav-link i { margin-right: .5rem; width: 20px; text-align: center; }
+        .main-content { margin-left: 250px; padding: 1.5rem; }
+        .sidebar-brand { padding: 1rem 1.25rem; font-size: 1.1rem; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,.1); }
+        .top-bar { background: #fff; border-bottom: 1px solid #dee2e6; padding: .75rem 1.5rem; margin: -1.5rem -1.5rem 1.5rem; }
+        @media print {
+            .sidebar, .top-bar, .no-print { display: none !important; }
+            .main-content { margin-left: 0 !important; padding: 0 !important; }
+        }
+    </style>
+    </head>
+<body>
+    
+    <div class="sidebar d-print-none">
+        <div class="sidebar-brand">
+            <i class="bi bi-clock-history"></i> HR Attendance
+        </div>
+                <nav class="nav flex-column mt-2">
+                        <a class="nav-link " href="http://localhost/dashboard">
+                <i class="bi bi-speedometer2"></i> Dashboard
+            </a>
+                                    <a class="nav-link " href="http://localhost/import">
+                <i class="bi bi-upload"></i> Import Attendance
+            </a>
+                                    <a class="nav-link " href="http://localhost/attendance">
+                <i class="bi bi-calendar-check"></i> Attendance Viewer
+            </a>
+                                    <a class="nav-link " href="http://localhost/attendance-calendar">
+                <i class="bi bi-calendar2-week"></i> Attendance Calendar
+            </a>
+                                                <a class="nav-link " href="http://localhost/approvals">
+                <i class="bi bi-check2-square"></i> Approvals
+                            </a>
+                                    <a class="nav-link active" href="http://localhost/payroll">
+                <i class="bi bi-cash-stack"></i> Payroll
+            </a>
+                                    <a class="nav-link " href="http://localhost/employees">
+                <i class="bi bi-people"></i> Employees
+            </a>
+                                    <a class="nav-link " href="http://localhost/shifts">
+                <i class="bi bi-clock"></i> Shifts
+            </a>
+                                    <a class="nav-link " href="http://localhost/departments">
+                <i class="bi bi-diagram-3"></i> Departments
+            </a>
+                                    <a class="nav-link " href="http://localhost/day-off-calendar">
+                <i class="bi bi-calendar-x"></i> Day Off Calendar
+            </a>
+                                    <a class="nav-link " href="http://localhost/users">
+                <i class="bi bi-person-gear"></i> User Management
+            </a>
+                                    <a class="nav-link " href="http://localhost/manus-edit-logs">
+                <i class="bi bi-journal-code"></i> Edit Logs
+            </a>
+                                    <a class="nav-link " href="http://localhost/audit-logs">
+                <i class="bi bi-shield-check"></i> Audit Logs
+            </a>
+                                                <div class="nav-item">
+                <a class="nav-link d-flex justify-content-between align-items-center " data-bs-toggle="collapse" href="#settingsMenu" role="button">
+                    <span><i class="bi bi-gear"></i> Settings</span>
+                    <i class="bi bi-chevron-down small"></i>
+                </a>
+                <div class="collapse " id="settingsMenu">
+                                        <a class="nav-link ps-4 py-2 " href="http://localhost/settings/employment-statuses">
+                        <i class="bi bi-tags"></i> Employment Statuses
+                    </a>
+                                                            <a class="nav-link ps-4 py-2 " href="http://localhost/settings/holidays">
+                        <i class="bi bi-calendar-heart"></i> Holiday Calendar
+                    </a>
+                                                            <a class="nav-link ps-4 py-2 " href="http://localhost/settings/feature-permissions">
+                        <i class="bi bi-shield-lock"></i> Feature Permissions
+                    </a>
+                                    </div>
+            </div>
+                    </nav>
+    </div>
+
+    
+    <div class="main-content">
+        <div class="top-bar d-flex justify-content-between align-items-center d-print-none">
+            <h5 class="mb-0">Payroll Run #1</h5>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-muted small">
+                    Ceo Tester
+                                            <span class="badge bg-secondary">CEO</span>
+                                    </span>
+                <form method="POST" action="http://localhost/logout" class="d-inline">
+                    <input type="hidden" name="_token" value="Xyui9Z8mfEaO2fL9JB4RbaMmldcvLv9jA2kRfpRi" autocomplete="off">                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-box-arrow-right"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        
+        
+        
+        
+        <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <span class="badge bg-secondary fs-6">
+            DRAFT
+        </span>
+        <span class="ms-2 text-muted">
+            Oct 01 — Oct 15, 2026
+        </span>
+    </div>
+    <div class="d-flex gap-2">
+                <form method="POST" action="http://localhost/payroll/1/recompute"
+              onsubmit="return confirm('Recompute this payroll run?\n\n• Master adjustments (payroll_adjustments) will be re-applied to each item snapshot.\n• Attendance changes will be re-applied.\n• Item notes attached to adjustments will be preserved.\n\nContinue?')">
+            <input type="hidden" name="_token" value="Xyui9Z8mfEaO2fL9JB4RbaMmldcvLv9jA2kRfpRi" autocomplete="off">            <button type="submit" class="btn btn-info btn-sm">
+                <i class="bi bi-arrow-clockwise"></i> Recompute
+            </button>
+        </form>
+                        <form method="POST" action="http://localhost/payroll/1/finalize"
+              onsubmit="return confirm('Are you sure you want to finalize this payroll run? This action cannot be undone.')">
+            <input type="hidden" name="_token" value="Xyui9Z8mfEaO2fL9JB4RbaMmldcvLv9jA2kRfpRi" autocomplete="off">            <button type="submit" class="btn btn-warning btn-sm">
+                <i class="bi bi-lock"></i> Finalize
+            </button>
+        </form>
+                <a href="http://localhost/payroll/1/export-csv" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-filetype-csv"></i> CSV
+        </a>
+        <a href="http://localhost/payroll/1/export-pdf" class="btn btn-outline-secondary btn-sm" target="_blank">
+            <i class="bi bi-printer"></i> Print
+        </a>
+        <a href="http://localhost/payroll" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-arrow-left"></i> Back
+        </a>
+    </div>
+</div>
+
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Search Name</label>
+                <input type="text" name="search_name" class="form-control form-control-sm"
+                       placeholder="Type employee name..."
+                       value="">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Department</label>
+                <select name="department_id" class="form-select form-select-sm">
+                    <option value="">All Departments</option>
+                                    </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+            </div>
+                    </form>
+    </div>
+</div>
+
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0" style="font-size: 0.78rem;">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Employee</th>
+                        <th>Dept</th>
+                        <th class="text-end" style="font-size:0.7rem;">Daily<br>Rate</th>
+                        <th class="text-center" style="font-size:0.7rem;">Req.<br>Days</th>
+                        <th class="text-center" style="font-size:0.7rem;">Days<br>Worked</th>
+                        <th class="text-center" style="font-size:0.7rem;">Absent</th>
+                        <th class="text-center" style="font-size:0.7rem;">Late<br>Min</th>
+                        <th class="text-center" style="font-size:0.7rem;">UT<br>Min</th>
+                        <th class="text-end" style="background:#2c5f2d;color:#fff;">Basic Pay</th>
+                        <th class="text-end text-success" style="font-size:0.7rem;">Earnings</th>
+                        <th class="text-end text-danger" style="font-size:0.7rem;">Deductions</th>
+                        <th class="text-end">Adj.</th>
+                        <th class="text-end fw-bold" style="background:#1a3c5e;color:#fff;">NET PAY</th>
+                        <th class="text-center" style="width:80px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                                        <tr id="item-row-1">
+                        <td class="fw-semibold">Employee One</td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">520.00</td>
+                        <td class="text-center">15</td>
+                        <td class="text-center">10</td>
+                        <td class="text-center text-danger fw-bold">
+                            5
+                        </td>
+                        <td class="text-center text-danger">
+                            3
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-end fw-semibold">5,196.75</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end text-danger">
+                            300.00
+                        </td>
+                        <td class="text-end adj-cell" id="adj-1"
+                            title="House rent: -1,000.00 | Bonus: 500.00 | &lt;script&gt;alert(1)&lt;/script&gt;: 25.50">
+                            -474.50
+                        </td>
+                        <td class="text-end fw-bold final-cell" id="final-1">
+                            4,422.25
+                        </td>
+                        <td class="text-center">
+                            <a href="http://localhost/payroll/1/payslip/1" class="btn btn-sm btn-outline-info" title="View Payslip">
+                                <i class="bi bi-receipt"></i>
+                            </a>
+                                                        <button class="btn btn-sm btn-outline-primary edit-adj-btn"
+                                    data-item-id="1"
+                                    data-employee="Employee One"
+                                    data-lines="[{&quot;id&quot;:1,&quot;name&quot;:&quot;House rent&quot;,&quot;amount&quot;:&quot;-1000.00&quot;},{&quot;id&quot;:2,&quot;name&quot;:&quot;Bonus&quot;,&quot;amount&quot;:&quot;500.00&quot;},{&quot;id&quot;:3,&quot;name&quot;:&quot;&lt;script&gt;alert(1)&lt;\/script&gt;&quot;,&quot;amount&quot;:&quot;25.50&quot;}]"
+                                    title="Edit Adjustments">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                                                    </td>
+                    </tr>
+                                        <tr id="item-row-2">
+                        <td class="fw-semibold">Employee Two</td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">520.00</td>
+                        <td class="text-center">15</td>
+                        <td class="text-center">9</td>
+                        <td class="text-center text-danger fw-bold">
+                            6
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-end fw-semibold">4,680.00</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell" id="adj-2"
+                            title="Transport allowance: 240.00 | =HYPERLINK(&quot;http://x&quot;): -10.00">
+                            230.00
+                        </td>
+                        <td class="text-end fw-bold final-cell" id="final-2">
+                            4,910.00
+                        </td>
+                        <td class="text-center">
+                            <a href="http://localhost/payroll/1/payslip/2" class="btn btn-sm btn-outline-info" title="View Payslip">
+                                <i class="bi bi-receipt"></i>
+                            </a>
+                                                        <button class="btn btn-sm btn-outline-primary edit-adj-btn"
+                                    data-item-id="2"
+                                    data-employee="Employee Two"
+                                    data-lines="[{&quot;id&quot;:4,&quot;name&quot;:&quot;Transport allowance&quot;,&quot;amount&quot;:&quot;240.00&quot;},{&quot;id&quot;:5,&quot;name&quot;:&quot;=HYPERLINK(\&quot;http:\/\/x\&quot;)&quot;,&quot;amount&quot;:&quot;-10.00&quot;}]"
+                                    title="Edit Adjustments">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                                                    </td>
+                    </tr>
+                                    </tbody>
+                                <tfoot class="table-dark fw-bold">
+                    <tr>
+                        <td colspan="2">TOTALS (2 employees)</td>
+                        <td></td>
+                        <td class="text-center">30</td>
+                        <td class="text-center">19</td>
+                        <td class="text-center">11</td>
+                        <td class="text-center">3</td>
+                        <td class="text-center">0</td>
+                        <td class="text-end">9,876.75</td>
+                        <td class="text-end text-success">0.00</td>
+                        <td class="text-end text-danger">300.00</td>
+                        <td class="text-end">-244.50</td>
+                        <td class="text-end">9,332.25</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                            </table>
+        </div>
+    </div>
+</div>
+
+
+<div class="card border-0 shadow-sm mt-3">
+    <div class="card-body small text-muted">
+        <strong>Computation Reference:</strong><br>
+        <strong>Basic Pay</strong> = (Daily Rate &times; Required Mandays) &minus; Absence Ded. &minus; Late Ded. &minus; Undertime Ded.<br>
+        <strong>Absence Ded.</strong> = Daily Rate &times; Absent Days &nbsp;|&nbsp;
+        <strong>Late Ded.</strong> = (Late Min &divide; 60 &divide; 8) &times; Daily Rate &nbsp;|&nbsp;
+        <strong>Undertime Ded.</strong> = (UT Min &divide; 60 &divide; 8) &times; Daily Rate<br>
+        <strong>NET PAY</strong> = Basic Pay + Earnings (Rice Allowance, etc.) &minus; Deductions (SSS, PhilHealth, Pag-ibig) + Adjustments
+    </div>
+</div>
+
+
+<div class="modal fade" id="adjModal" tabindex="-1" aria-labelledby="adjModalTitle">
+    <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="adjModalTitle">Edit Adjustments</h5>
+                    <div class="small text-muted" id="adj-employee"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="adj-item-id">
+                <p class="small text-muted mb-2">
+                    One line per item: a name and an amount in &#8369;. A positive amount is added to pay,
+                    a negative one is deducted (e.g. House rent -1000, Bonus 500).
+                </p>
+                <div id="adj-lines" class="d-flex flex-column gap-2"></div>
+                <p id="adj-empty" class="text-muted small mb-0">No adjustment lines.</p>
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="adj-add-line">
+                    <i class="bi bi-plus-lg"></i> Add line
+                </button>
+                <div class="d-flex justify-content-between border-top mt-3 pt-2 fw-semibold">
+                    <span>Total adjustment</span>
+                    <span>&#8369;<span id="adj-sum">0.00</span></span>
+                </div>
+                <div id="adj-error" class="alert alert-danger d-none mt-2 mb-0"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="adj-save">Save</button>
+            </div>
+        </div>
+    </div>
+    <datalist id="adj-name-suggestions"><option value="&lt;script&gt;alert(1)&lt;/script&gt;"><option value="=HYPERLINK(&quot;http://x&quot;)"><option value="Bonus"><option value="House rent"><option value="Transport allowance"></datalist>
+    <template id="adj-line-template">
+        <div class="adj-line d-flex flex-wrap row g-2 align-items-start mx-0">
+            <div class="col-12 col-sm-7 ps-0">
+                <input type="text" class="form-control adj-name" maxlength="60" list="adj-name-suggestions"
+                       placeholder="Name, e.g. House rent" aria-label="Line name" autocomplete="off">
+            </div>
+            <div class="col col-sm-4 ps-0">
+                <div class="input-group">
+                    <span class="input-group-text">&#8369;</span>
+                    <input type="text" inputmode="decimal" class="form-control text-end adj-amount"
+                           placeholder="-1000.00" aria-label="Amount">
+                </div>
+            </div>
+            <div class="col-auto px-0">
+                <button type="button" class="btn btn-outline-danger adj-remove" aria-label="Remove line" title="Remove line">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+            <div class="col-12 ps-0 small text-danger adj-line-error d-none"></div>
+        </div>
+    </template>
+</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    const runId = 1;
+    const MAX_CENTS = 100000000; // ₱1,000,000.00 per line, the same bound the server enforces
+    const linesBox = document.getElementById('adj-lines');
+    const template = document.getElementById('adj-line-template');
+    const errorBox = document.getElementById('adj-error');
+    let currentButton = null;
+
+    const money = cents => (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Amounts are read as centavos so the shown total matches the server's sum exactly.
+    function toCents(text) {
+        const value = String(text).trim().replace(/,/g, '');
+        if (!/^-?\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
+        return Math.round(parseFloat(value) * 100);
+    }
+
+    function refresh() {
+        let sum = 0;
+        const rows = linesBox.querySelectorAll('.adj-line');
+        rows.forEach(row => {
+            const cents = toCents(row.querySelector('.adj-amount').value);
+            if (cents !== null) sum += cents;
+        });
+        document.getElementById('adj-sum').textContent = money(sum);
+        document.getElementById('adj-empty').classList.toggle('d-none', rows.length > 0);
+    }
+
+    // Built with DOM properties only: a line name is staff-typed text and never becomes HTML.
+    function addLine(line) {
+        const row = template.content.firstElementChild.cloneNode(true);
+        if (line.id) row.dataset.id = line.id;
+        row.querySelector('.adj-name').value = line.name || '';
+        row.querySelector('.adj-amount').value = line.amount || '';
+        row.querySelector('.adj-amount').addEventListener('input', refresh);
+        row.querySelector('.adj-remove').addEventListener('click', () => { row.remove(); refresh(); });
+        linesBox.appendChild(row);
+        refresh();
+        return row;
+    }
+
+    function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.remove('d-none');
+    }
+
+    function lineError(index, message) {
+        const row = linesBox.querySelectorAll('.adj-line')[index];
+        if (!row) return showError(message);
+        const box = row.querySelector('.adj-line-error');
+        box.textContent = message;
+        box.classList.remove('d-none');
+    }
+
+    function clearErrors() {
+        errorBox.classList.add('d-none');
+        linesBox.querySelectorAll('.adj-line-error').forEach(box => { box.textContent = ''; box.classList.add('d-none'); });
+    }
+
+    document.querySelectorAll('.edit-adj-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            currentButton = this;
+            document.getElementById('adj-item-id').value = this.dataset.itemId;
+            document.getElementById('adj-employee').textContent = this.dataset.employee;
+            linesBox.replaceChildren();
+            JSON.parse(this.dataset.lines || '[]').forEach(addLine);
+            clearErrors();
+            refresh();
+            new bootstrap.Modal(document.getElementById('adjModal')).show();
+        });
+    });
+
+    document.getElementById('adj-add-line').addEventListener('click', () => addLine({}).querySelector('.adj-name').focus());
+
+    document.getElementById('adj-save').addEventListener('click', function() {
+        clearErrors();
+        const itemId = document.getElementById('adj-item-id').value;
+        const lines = [];
+        let ok = true;
+        linesBox.querySelectorAll('.adj-line').forEach((row, index) => {
+            const name = row.querySelector('.adj-name').value.trim();
+            const cents = toCents(row.querySelector('.adj-amount').value);
+            if (name === '') { ok = false; lineError(index, 'Every line needs a name.'); return; }
+            if (cents === null) { ok = false; lineError(index, 'Enter an amount with at most 2 decimals, e.g. -1000 or 500.50.'); return; }
+            if (cents === 0) { ok = false; lineError(index, 'An adjustment line cannot be zero.'); return; }
+            if (Math.abs(cents) > MAX_CENTS) { ok = false; lineError(index, 'An adjustment line cannot be more than ₱1,000,000.00 either way.'); return; }
+            lines.push({ id: row.dataset.id ? parseInt(row.dataset.id, 10) : null, name: name, amount: (cents / 100).toFixed(2) });
+        });
+        if (!ok) return;
+
+        fetch(`/payroll/${runId}/adjustment`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({ payroll_item_id: itemId, lines: lines })
+        })
+        .then(r => {
+            if (r.status === 403) throw new Error('Payroll run is finalized.');
+            return r.json();
+        })
+        .then(data => {
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('adjModal')).hide();
+                const cell = document.getElementById('adj-' + itemId);
+                cell.textContent = money(Math.round(parseFloat(data.adjustments) * 100));
+                cell.title = data.lines.map(l => l.name + ': ' + money(Math.round(parseFloat(l.amount) * 100))).join(' | ');
+                document.getElementById('final-' + itemId).textContent = data.final_pay;
+                currentButton.dataset.lines = JSON.stringify(data.lines);
+                return;
+            }
+            let shown = false;
+            Object.entries(data.errors || {}).forEach(([key, messages]) => {
+                const match = key.match(/^lines\.(\d+)\./);
+                if (match) { lineError(parseInt(match[1], 10), messages[0]); shown = true; }
+            });
+            if (!shown) showError(data.message || 'Error saving.');
+        })
+        .catch(err => showError(err.message || 'Network error.'));
+    });
+});
+</script>
+</body>
+</html>

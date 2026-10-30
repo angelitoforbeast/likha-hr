@@ -1,0 +1,41 @@
+{
+    "e1": {
+        "success": true,
+        "adjustments": "-474.50",
+        "final_pay": "4,422.25",
+        "lines": [
+            {
+                "id": 1,
+                "name": "House rent",
+                "amount": "-1000.00"
+            },
+            {
+                "id": 2,
+                "name": "Bonus",
+                "amount": "500.00"
+            },
+            {
+                "id": 3,
+                "name": "<script>alert(1)<\/script>",
+                "amount": "25.50"
+            }
+        ]
+    },
+    "e2": {
+        "success": true,
+        "adjustments": "230.00",
+        "final_pay": "4,910.00",
+        "lines": [
+            {
+                "id": 4,
+                "name": "Transport allowance",
+                "amount": "240.00"
+            },
+            {
+                "id": 5,
+                "name": "=HYPERLINK(\"http:\/\/x\")",
+                "amount": "-10.00"
+            }
+        ]
+    }
+}

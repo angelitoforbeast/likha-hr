@@ -45,15 +45,17 @@ return new class extends Migration
             });
         }
 
+        // Paged by id, not by offset: each update takes the row out of the filter, so offset
+        // pages would skip rows once more than one page qualifies.
         DB::transaction(function () {
-            DB::table('payroll_adjustments')->whereNull('name')->where('amount', '!=', 0)->orderBy('id')
-                ->each(function ($row) {
+            DB::table('payroll_adjustments')->whereNull('name')->where('amount', '!=', 0)
+                ->eachById(function ($row) {
                     DB::table('payroll_adjustments')->where('id', $row->id)
                         ->update(['name' => $this->nameFromNote($row->notes)]);
-                });
+                }, 500);
 
-            DB::table('payroll_items')->whereNull('adjustment_lines')->where('adjustments', '!=', 0)->orderBy('id')
-                ->each(function ($item) {
+            DB::table('payroll_items')->whereNull('adjustment_lines')->where('adjustments', '!=', 0)
+                ->eachById(function ($item) {
                     $line = [
                         'name'   => $this->nameFromNote($item->notes),
                         'amount' => $this->centsToFloat($this->toCents($item->adjustments)),
@@ -62,7 +64,7 @@ return new class extends Migration
                         $line['note'] = $item->notes;
                     }
                     DB::table('payroll_items')->where('id', $item->id)->update(['adjustment_lines' => json_encode([$line])]);
-                });
+                }, 500);
         });
     }
 
@@ -99,9 +101,13 @@ return new class extends Migration
 
         if (Schema::hasColumn('payroll_items', 'adjustment_lines')) {
             DB::transaction(function () {
-                DB::table('payroll_items')->whereNotNull('adjustment_lines')->orderBy('id')->each(function ($item) {
+                DB::table('payroll_items')->whereNotNull('adjustment_lines')->eachById(function ($item) {
                     $lines = json_decode($item->adjustment_lines, true) ?: [];
                     if (count($lines) === 1 && $lines[0]['name'] === $this->nameFromNote($item->notes)) {
+                        return;
+                    }
+                    // A single line that still carries its old note: the item's note already says it.
+                    if (count($lines) === 1 && isset($lines[0]['note'])) {
                         return;
                     }
                     if (count($lines) === 0) {
@@ -111,7 +117,7 @@ return new class extends Migration
                     DB::table('payroll_items')->where('id', $item->id)->update([
                         'notes' => mb_substr(count($lines) === 1 ? $lines[0]['name'] : $text, 0, 1000),
                     ]);
-                });
+                }, 500);
             });
         }
 
@@ -126,8 +132,10 @@ return new class extends Migration
             });
         }
 
-        // SQLite (the test database) can only drop a column natively; MySQL always can.
-        if (DB::getDriverName() === 'sqlite') {
+        // SQLite (the test database) can only drop a column natively; MySQL always can. The
+        // switch is global, so it is turned off again for whatever runs after this migration.
+        $sqlite = DB::getDriverName() === 'sqlite';
+        if ($sqlite) {
             Schema::useNativeSchemaOperationsIfPossible();
         }
         if (Schema::hasColumn('payroll_adjustments', 'name')) {
@@ -135,6 +143,9 @@ return new class extends Migration
         }
         if (Schema::hasColumn('payroll_items', 'adjustment_lines')) {
             Schema::table('payroll_items', fn (Blueprint $table) => $table->dropColumn('adjustment_lines'));
+        }
+        if ($sqlite) {
+            Schema::useNativeSchemaOperationsIfPossible(false);
         }
     }
 

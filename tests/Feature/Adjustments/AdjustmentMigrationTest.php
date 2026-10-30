@@ -134,6 +134,38 @@ class AdjustmentMigrationTest extends AdjustmentsTestCase
         $migration->up();
     }
 
+    #[TestDox('S-010.5c up() names every row and snapshots every item when far more than one page (1,000) qualifies')]
+    public function test_s_010_5c_migration_pages_through_all_rows(): void
+    {
+        $migration = require base_path(self::MIGRATION);
+        $this->computeRun();
+        $migration->down();
+
+        $template = (array) DB::table('payroll_items')->where('employee_id', $this->e1->id)->first();
+        unset($template['id']);
+        $start = \Carbon\Carbon::parse('2000-01-01');
+        $master = [];
+        $items = [];
+        for ($i = 0; $i < 2500; $i++) {
+            $day = $start->copy()->addDays($i)->format('Y-m-d');
+            $master[] = ['employee_id' => $this->e1->id, 'cutoff_start' => $day, 'cutoff_end' => $day, 'amount' => '10.00', 'notes' => "Line {$i}"];
+            $items[] = array_merge($template, ['adjustments' => '10.00', 'notes' => "Line {$i}"]);
+        }
+        foreach (array_chunk($master, 200) as $chunk) {
+            DB::table('payroll_adjustments')->insert($chunk);
+        }
+        foreach (array_chunk($items, 50) as $chunk) {
+            DB::table('payroll_items')->insert($chunk);
+        }
+
+        $migration->up();
+
+        $this->assertSame(0, DB::table('payroll_adjustments')->whereNull('name')->where('amount', '!=', 0)->count());
+        $this->assertSame(2500, DB::table('payroll_adjustments')->where('name', 'like', 'Line %')->count());
+        $this->assertSame(0, DB::table('payroll_items')->whereNull('adjustment_lines')->where('adjustments', '!=', 0)->count());
+        $this->assertSame('Line 2499', DB::table('payroll_adjustments')->orderByDesc('id')->value('name'));
+    }
+
     /* ── Helpers ── */
 
     private function rows(string $table): array

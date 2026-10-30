@@ -186,9 +186,12 @@ class PayrollController extends Controller
             'lines'           => 'present|array|max:' . PayrollAdjustment::MAX_LINES,
             'lines.*'         => 'array',
             'lines.*.id'      => 'nullable|integer|distinct',
-            // No control characters: a name is one line of text on a payslip and in a CSV header.
-            'lines.*.name'    => ['bail', 'required', 'string', 'max:' . PayrollAdjustment::MAX_NAME, 'regex:/^[^\x00-\x1F\x7F]*$/u'],
-            'lines.*.amount'  => ['bail', 'required', 'numeric', 'regex:/^-?\d+(\.\d{1,2})?$/', function ($attribute, $value, $fail) {
+            // A name is one line of visible text on a payslip and in a CSV header: no control or
+            // invisible formatting characters (bidi overrides, zero-width, line separators) and at
+            // least one character that is not a space.
+            'lines.*.name'    => ['bail', 'required', 'string', 'max:' . PayrollAdjustment::MAX_NAME, 'not_regex:/[\p{Cc}\p{Cf}\x{2028}\x{2029}]/u', 'regex:/[^\p{Z}\s]/u'],
+            // At most 7 whole digits: longer numbers would overflow when turned into centavos.
+            'lines.*.amount'  => ['bail', 'required', 'numeric', 'regex:/^-?\d{1,7}(\.\d{1,2})?$/', function ($attribute, $value, $fail) {
                 $cents = PayrollAdjustment::toCents($value);
                 if ($cents === 0) {
                     $fail('An adjustment line cannot be zero.');
@@ -351,22 +354,32 @@ class PayrollController extends Controller
 
         // One column per distinct adjustment line name in the run, between Gross Pay and the
         // Adjustments total; an employee's lines of the same name are added together.
+        // Names are compared strictly: "1" and "1.0" are two different lines.
         $lineNames = $items->flatMap(fn ($item) => array_column($item->adjustmentLines(), 'name'))
-            ->unique()
+            ->map(fn ($name) => (string) $name)
+            ->unique(null, true)
             ->sort(fn ($a, $b) => strcasecmp($a, $b) ?: strcmp($a, $b))
             ->values()
             ->all();
+        $leading = [
+            'Employee', 'Department', 'Daily Rate',
+            'Req. Mandays', 'Days Worked', 'Absent Days',
+            'Late Min', 'Early Min',
+            'Basic Pay', 'Late Ded.', 'Early Ded.', 'Absence Ded.',
+            'Earnings', 'Deductions',
+            'Gross Pay',
+        ];
+        $trailing = ['Adjustments', 'Final Pay', 'Notes'];
+        // A line named like a fixed column gets a suffix, so no header appears twice.
+        $fixed = array_map('mb_strtolower', array_merge($leading, $trailing));
+        $lineHeaders = array_map(
+            fn ($name) => in_array(mb_strtolower($name), $fixed, true) ? $name . ' (adjustment)' : $name,
+            $lineNames
+        );
 
-        return response()->streamDownload(function () use ($items, $lineNames) {
+        return response()->streamDownload(function () use ($items, $lineNames, $leading, $lineHeaders, $trailing) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, array_map([self::class, 'csvText'], array_merge([
-                'Employee', 'Department', 'Daily Rate',
-                'Req. Mandays', 'Days Worked', 'Absent Days',
-                'Late Min', 'Early Min',
-                'Basic Pay', 'Late Ded.', 'Early Ded.', 'Absence Ded.',
-                'Earnings', 'Deductions',
-                'Gross Pay',
-            ], $lineNames, ['Adjustments', 'Final Pay', 'Notes'])));
+            fputcsv($handle, array_map([self::class, 'csvText'], array_merge($leading, $lineHeaders, $trailing)));
 
             foreach ($items as $item) {
                 $byName = [];

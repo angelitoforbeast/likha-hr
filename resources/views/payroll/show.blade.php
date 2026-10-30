@@ -282,7 +282,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Amounts are read as centavos so the shown total matches the server's sum exactly.
     function toCents(text) {
         const value = String(text).trim().replace(/,/g, '');
-        if (!/^-?\d+(\.\d{1,2})?$/.test(value)) return null;
+        if (!/^-?\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
         return Math.round(parseFloat(value) * 100);
     }
 

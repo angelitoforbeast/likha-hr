@@ -164,6 +164,22 @@ class ItemizedAdjustmentsTest extends AdjustmentsTestCase
         }
     }
 
+    #[TestDox('S-010.3b CSV: numeric-looking names stay separate columns and a name like a fixed column gets a suffix, so the line columns add up to the total')]
+    public function test_s_010_3b_csv_column_names(): void
+    {
+        $this->computeRun();
+        $this->saveLines($this->e1, [['name' => '1', 'amount' => 1], ['name' => '1.0', 'amount' => 2], ['name' => 'Final Pay', 'amount' => 3]])->assertStatus(200);
+
+        $rows = $this->csvRows();
+        $header = $rows[0];
+        $this->assertSame(1, count(array_keys($header, 'Final Pay', true)));
+        $this->assertSame(count($header), count(array_unique($header)));
+        $gross = array_search('Gross Pay', $header, true);
+        $this->assertSame(['1', '1.0', 'Final Pay (adjustment)', 'Adjustments'], array_slice($header, $gross + 1, 4));
+        $r1 = $this->csvRowOf($rows, $this->e1);
+        $this->assertSame(['1.00', '2.00', '3.00', '6.00'], [$r1['1'], $r1['1.0'], $r1['Final Pay (adjustment)'], $r1['Adjustments']]);
+    }
+
     #[TestDox('S-010.4 lines survive Recompute and delete-and-recreate; a FINAL run refuses changes and keeps them')]
     public function test_s_010_4_recompute_and_final_lock(): void
     {
@@ -253,6 +269,12 @@ class ItemizedAdjustmentsTest extends AdjustmentsTestCase
             'same id twice'          => [['id' => $keep, 'name' => 'A', 'amount' => 1], ['id' => $keep, 'name' => 'B', 'amount' => 2]],
             'a good line with a bad' => [['id' => $keep, 'name' => 'Keep', 'amount' => 2], ['name' => '', 'amount' => 3]],
             'fifty-one lines'        => array_fill(0, 51, ['name' => 'x', 'amount' => 1]),
+            'eight whole digits'     => [['name' => 'Bonus', 'amount' => '10000000']],
+            'overflowing digits'     => [['name' => 'Bonus', 'amount' => '184467440737095557']],
+            'bidi override'          => [['name' => "Bonus\u{202E}", 'amount' => 10]],
+            'zero-width space'       => [['name' => "Bo\u{200B}nus", 'amount' => 10]],
+            'only no-break spaces'   => [['name' => "\u{00A0}\u{00A0}", 'amount' => 10]],
+            'line separator'         => [['name' => "Bonus\u{2028}x", 'amount' => 10]],
         ];
         $state = $this->adjustmentState();
         foreach ($bad as $case => $lines) {
@@ -272,7 +294,8 @@ class ItemizedAdjustmentsTest extends AdjustmentsTestCase
             ['name' => str_repeat('a', 60), 'amount' => 1000000],
             ['name' => 'Min', 'amount' => '-1000000.00'],
             ['name' => 'Cent', 'amount' => '0.01'],
-        ])->assertStatus(200)->assertJson(['adjustments' => '0.01']);
+            ['name' => 'Pamasahe – Niño (Oct)', 'amount' => '0.01'],
+        ])->assertStatus(200)->assertJson(['adjustments' => '0.02']);
     }
 
     #[TestDox('S-010.8 the modal is usable at phone width: full screen below 576 px, line rows wrap, no fixed widths')]

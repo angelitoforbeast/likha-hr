@@ -1,0 +1,4 @@
+php vendor/bin/phpunit at 66a7bd1 (only the spec and the empty result were added), 2026-11-30:
+1) Tests\Feature\Approvals\ApprovalsPageTest::test_s_10_1_nav_count_and_list (date-bound)
+FAILURES!
+Tests: 461, Assertions: 4276, Failures: 1.

@@ -233,6 +233,98 @@ class RunLockTest extends PayslipTestCase
         $this->assertSame($before, $this->wholeDatabase());
     }
 
+    private function save(int $itemId, array $lines = [['name' => 'Bonus', 'amount' => '10']])
+    {
+        return $this->actingAs($this->c)->postJson("/payroll/{$this->nov->id}/adjustment", ['payroll_item_id' => $itemId, 'lines' => $lines]);
+    }
+
+    private function itemId(): int
+    {
+        return (int) DB::table('payroll_items')->where('payroll_run_id', $this->nov->id)->where('employee_id', $this->a->id)->value('id');
+    }
+
+    #[TestDox('S-017.7.5 saving adjustments locks the run, then the item, then its lines, before it reads or writes anything else')]
+    public function test_s_017_7_5_order_of_a_save(): void
+    {
+        $this->adjustment($this->a, 5, 'Meal');
+        $itemId = $this->itemId();
+        $this->record();
+        $this->save($itemId)->assertStatus(200)->assertJson(['success' => true, 'adjustments' => '10.00']);
+
+        $queries = $this->transaction();
+        foreach (['payroll_runs', 'payroll_items', 'payroll_adjustments'] as $i => $table) {
+            $this->assertStringContainsString("from \"{$table}\"", $queries[$i]);
+            $this->assertStringContainsString(self::LOCK, $queries[$i], $table);
+        }
+        $this->assertCount(3, array_filter($this->log, fn ($sql) => str_contains($sql, self::LOCK)));
+        $this->assertNotEmpty($this->writes(array_slice($queries, 3)), 'the writes come after the three locks');
+    }
+
+    #[TestDox('S-017.7.5 a save that waited while a recompute replaced the items writes nothing')]
+    public function test_s_017_7_5_save_after_a_recompute(): void
+    {
+        $this->adjustment($this->a, 5, 'Meal');
+        $oldId = $this->itemId();
+        // The save has found its item, and waits for the recompute that replaces it.
+        $after = null;
+        $done = false;
+        DB::listen(function (QueryExecuted $query) use (&$done, &$after) {
+            if (!$done && str_contains($query->sql, 'from "payroll_items" where "id" = ?')) {
+                $done = true;
+                (new PayrollService())->computePayroll($this->nov);
+                $after = $this->wholeDatabase();
+            }
+        });
+
+        $this->save($oldId)->assertStatus(404);
+        $this->assertTrue($done);
+        $this->assertNotSame($oldId, $this->itemId(), 'the recompute made a new item');
+        $this->assertSame($after, $this->wholeDatabase(), 'no item, line or audit row changed after the recompute');
+
+        // The next save, on the new item, works and keeps the line it was given.
+        $this->save($this->itemId())->assertStatus(200)->assertJson(['adjustments' => '10.00']);
+    }
+
+    #[TestDox('S-017.7.5 a save after finalizing gets the 403 answer and changes nothing, also when it started before')]
+    public function test_s_017_7_5_save_after_finalize(): void
+    {
+        $this->adjustment($this->a, 5, 'Meal');
+        $itemId = $this->itemId();
+        $done = false;
+        $after = null;
+        DB::listen(function (QueryExecuted $query) use (&$done, &$after) {
+            if (!$done && str_contains($query->sql, 'from "payroll_items" where "id" = ?')) {
+                $done = true;
+                DB::table('payroll_runs')->where('id', $this->nov->id)->update(['status' => 'final']);
+                $after = $this->wholeDatabase();
+            }
+        });
+        $this->save($itemId)->assertStatus(403)->assertJson(['message' => 'Payroll run is finalized. Cannot edit.']);
+        $this->assertTrue($done);
+        $this->assertSame($after, $this->wholeDatabase());
+
+        $this->save($itemId)->assertStatus(403)->assertExactJson(['success' => false, 'message' => 'Payroll run is finalized. Cannot edit.']);
+        $this->assertSame($after, $this->wholeDatabase());
+    }
+
+    #[TestDox('S-017.7.6 before the 010 migration: create and recompute are refused before any lock; nothing is deleted')]
+    public function test_s_017_7_6_not_ready(): void
+    {
+        (require base_path('database/migrations/2026_10_31_000001_itemize_payroll_adjustments.php'))->down();
+        $before = $this->wholeDatabase();
+        $this->record();
+        $this->actingAs($this->c)->post("/payroll/{$this->nov->id}/recompute")->assertSessionHas('error', \App\Models\PayrollAdjustment::NOT_READY);
+        $this->post('/payroll', ['cutoff_start' => '2026-11-11', 'cutoff_end' => '2026-11-25'])->assertSessionHas('error', \App\Models\PayrollAdjustment::NOT_READY);
+        try {
+            (new PayrollService())->computePayroll($this->nov);
+            $this->fail('computed before the migration');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(\App\Models\PayrollAdjustment::NOT_READY, $e->getMessage());
+        }
+        $this->assertNotContains('begin', $this->log);
+        $this->assertSame($before, $this->wholeDatabase());
+    }
+
     #[TestDox('S-017.6.6 payroll:compare uses the same calculation without a lock or a transaction')]
     public function test_s_017_6_6_compare_takes_no_lock(): void
     {
@@ -241,6 +333,7 @@ class RunLockTest extends PayslipTestCase
 
         $this->assertNotEmpty($this->log);
         $this->assertNotContains('begin', $this->log);
-        $this->assertSame([], array_filter($this->log, fn ($sql) => str_contains($sql, self::LOCK) || !str_starts_with($sql, 'select')));
+        $this->assertSame([], array_filter($this->log, fn ($sql) => str_contains($sql, self::LOCK)));
+        $this->assertSame([], $this->writes($this->log));
     }
 }

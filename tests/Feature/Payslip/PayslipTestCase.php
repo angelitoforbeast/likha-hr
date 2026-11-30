@@ -157,6 +157,15 @@ abstract class PayslipTestCase extends ApprovalsTestCase
         ]);
     }
 
+    /** One row of the employee's adjustments for the November cutoff (spec 010). */
+    protected function adjustment(Employee $employee, float $amount, ?string $name = null, ?string $notes = null): int
+    {
+        return $this->insert('payroll_adjustments', [
+            'employee_id' => $employee->id, 'cutoff_start' => '2026-11-11', 'cutoff_end' => '2026-11-25',
+            'name' => $name, 'amount' => $amount, 'notes' => $notes,
+        ]);
+    }
+
     protected function approveOvertime(Employee $employee, string $date, int $minutes): void
     {
         $changed = DB::table('attendance_days')->where('employee_id', $employee->id)->whereDate('work_date', $date)
@@ -332,6 +341,12 @@ abstract class PayslipTestCase extends ApprovalsTestCase
         $this->assertGreaterThan(0, $found, "no table row for {$date}");
 
         return $this->text($m[0][0]);
+    }
+
+    /** The queries that are not a plain read. SQLite reads the columns of a table with a pragma. */
+    protected function writes(array $queries): array
+    {
+        return array_values(array_filter($queries, fn ($sql) => !preg_match('/^\s*(select\b|pragma table_info\()/i', $sql)));
     }
 
     /** The text of a page without tags, one space between words. */

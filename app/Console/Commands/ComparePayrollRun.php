@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Employee;
+use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Services\PayrollService;
@@ -14,7 +15,8 @@ use Illuminate\Console\Command;
  * only reads, for a draft or a final run.
  *
  * Payroll is private: it prints ids, dates, minutes, amounts and the codes of the daily
- * rows. Any other text (names, notes, reasons, punch times) is only said to have changed.
+ * rows. Any other text (names, also of adjustment lines, notes, reasons, punch times) is
+ * only said to have changed.
  */
 class ComparePayrollRun extends Command
 {
@@ -32,10 +34,16 @@ class ComparePayrollRun extends Command
         'regular', 'absent', 'holiday', 'holiday_not_worked', 'rest_day', 'rest_day_worked', 'sil', 'before_start',
     ];
 
-    private const LISTS = ['earnings_breakdown', 'deductions_breakdown', 'daily_breakdown', 'holiday_earnings_detail'];
+    private const LISTS = ['earnings_breakdown', 'deductions_breakdown', 'daily_breakdown', 'holiday_earnings_detail', 'adjustment_lines'];
 
     public function handle(PayrollService $payroll): int
     {
+        if (!PayrollAdjustment::ready()) {
+            $this->error('The payroll adjustments migration (2026_10_31_000001_itemize_payroll_adjustments) has not finished. Nothing was compared or changed.');
+
+            return self::FAILURE;
+        }
+
         $id = (string) $this->argument('run');
         $run = ctype_digit($id) ? PayrollRun::find((int) $id) : null;
         if (!$run) {
@@ -98,8 +106,9 @@ class ComparePayrollRun extends Command
     }
 
     /**
-     * "field: old -> new" for each value that differs, and apart from them the missing_punch
-     * marks the old row does not have: they name a day and change no number.
+     * "field: old -> new" for each value that differs, and apart from them what only renames
+     * something and changes no number: the missing_punch marks the old row does not have, and
+     * the names of adjustment lines.
      *
      * @return array{0: string[], 1: string[]}
      */
@@ -115,7 +124,11 @@ class ComparePayrollRun extends Command
             }
         }
 
-        foreach (self::LISTS as $field) {
+        [$lineChanges, $lineLabels] = $this->lineChanges($old, $new);
+        $changes = [...$changes, ...$lineChanges];
+        $labels = [...$labels, ...$lineLabels];
+
+        foreach (array_diff(self::LISTS, ['adjustment_lines']) as $field) {
             $before = $this->values($old->{$field});
             $after = $this->values($new->{$field});
             foreach (array_keys($before + $after) as $key) {
@@ -137,6 +150,62 @@ class ComparePayrollRun extends Command
         }
 
         return [$changes, $labels];
+    }
+
+    /**
+     * The differences of the adjustment lines, compared one by one in their order. Other
+     * names alone are only a label when the adjustment and the final pay are the same.
+     *
+     * @return array{0: string[], 1: string[]} as changes()
+     */
+    private function lineChanges(PayrollItem $old, PayrollItem $new): array
+    {
+        $before = $this->lines($old->adjustment_lines);
+        $after = $this->lines($new->adjustment_lines);
+        if ($before === $after) {
+            return [[], []];
+        }
+        [$sortedBefore, $sortedAfter] = [$before, $after];
+        sort($sortedBefore);
+        sort($sortedAfter);
+        if ($sortedBefore === $sortedAfter) {
+            return [['adjustment_lines: the order changed'], []];
+        }
+
+        $money = fn (?array $line) => $line ? number_format($line['cents'] / 100, 2, '.', '') : '(none)';
+        $changes = [];
+        $names = [];
+        for ($i = 0; $i < max(count($before), count($after)); $i++) {
+            [$from, $to] = [$before[$i] ?? null, $after[$i] ?? null];
+            $key = 'adjustment_lines ' . ($i + 1);
+            if (($from['cents'] ?? null) !== ($to['cents'] ?? null)) {
+                $changes[] = "{$key} amount: {$money($from)} -> {$money($to)}";
+            }
+            if (($from['note'] ?? null) !== ($to['note'] ?? null)) {
+                $changes[] = "{$key} note: (changed, not shown)";
+            }
+            if (($from['name'] ?? null) !== ($to['name'] ?? null)) {
+                $names[] = "{$key} name: (changed, not shown)";
+            }
+        }
+        $samePay = $old->adjustments === $new->adjustments && $old->final_pay === $new->final_pay;
+
+        return !$changes && $samePay ? [[], $names] : [[...$changes, ...$names], []];
+    }
+
+    /**
+     * Adjustment lines by what they mean, however their JSON is written: MySQL keeps the keys
+     * in its own order, and gives back 100 for 100.0. No lines is null or an empty list.
+     *
+     * @return array<int, array{name: string, cents: int, note: ?string}>
+     */
+    private function lines(mixed $lines): array
+    {
+        return array_map(fn (array $line) => [
+            'name'  => (string) ($line['name'] ?? ''),
+            'cents' => $this->cents($line['amount'] ?? 0),
+            'note'  => ($line['note'] ?? '') === '' ? null : (string) $line['note'],
+        ], array_values(array_filter(is_array($lines) ? $lines : [], 'is_array')));
     }
 
     /** The values of a stored list as "date key" (or "number key") => value, in any order of keys. */

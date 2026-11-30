@@ -133,6 +133,152 @@ class CompareCommandTest extends PayslipTestCase
         $this->assertStringEndsWith('Label changes only: 0', $output);
     }
 
+    /** Stores these lines in Employee A's item, as JSON text. */
+    private function storeLines(?string $json, array $values = []): void
+    {
+        DB::table('payroll_items')->where('id', $this->stored()->id)->update(['adjustment_lines' => $json] + $values);
+    }
+
+    /** Employee A with a line of 100.00 (and its old note) and one of -20.50, computed. */
+    private function twoLines(): void
+    {
+        $this->adjustment($this->a, 100, 'Secret bonus', 'Old secret note');
+        $this->adjustment($this->a, -20.5, 'Secret rent');
+        (new PayrollService())->computePayroll($this->nov);
+        $this->assertSame('79.50', $this->stored()->adjustments);
+    }
+
+    private function assertNoDifference(string $message): void
+    {
+        [, $output] = $this->command();
+        $this->assertStringNotContainsString('Employee ', $output, $message);
+        $this->assertStringEndsWith('Total pay difference (calculated - stored): 0.00. Label changes only: 0', $output, $message);
+    }
+
+    #[TestDox('S-017.7.7 lines are compared by meaning: key order, 100 or 100.0 or "100.00", and null or an empty list are no difference')]
+    public function test_s_017_7_7_lines_by_meaning(): void
+    {
+        foreach ([null, '[]', 'null'] as $none) {
+            $this->storeLines($none);
+            $this->assertNoDifference('no lines: ' . var_export($none, true));
+        }
+
+        $this->twoLines();
+        foreach ([
+            '[{"name":"Secret bonus","amount":100,"note":"Old secret note"},{"name":"Secret rent","amount":-20.5}]',
+            '[{"note":"Old secret note","amount":100.0,"name":"Secret bonus"},{"amount":-20.50,"name":"Secret rent"}]',
+            '[{"name":"Secret bonus","note":"Old secret note","amount":"100.00"},{"amount":-20.500000000000004,"note":null,"name":"Secret rent"}]',
+        ] as $json) {
+            $this->storeLines($json);
+            $this->assertNoDifference($json);
+        }
+    }
+
+    #[TestDox('S-017.7.8 other names alone, with the same total and pay, are a label change; names and notes are never printed')]
+    public function test_s_017_7_8_names_only(): void
+    {
+        $this->twoLines();
+        $renamed = '[{"name":"Secret other","amount":100,"note":"Old secret note"},{"name":"Secret rent","amount":-20.5}]';
+        $this->storeLines($renamed);
+        [, $output] = $this->command();
+        $this->assertStringNotContainsString('Employee ', $output);
+        $this->assertStringEndsWith('Different final pay: 0. Total pay difference (calculated - stored): 0.00. Label changes only: 1', $output);
+        $this->assertStringNotContainsString('Secret', $output);
+
+        // The same other name beside another pay, or another stored total, is listed.
+        foreach ([['final_pay' => 1], ['adjustments' => 80]] as $values) {
+            $stored = $this->stored();
+            $this->storeLines($renamed, $values);
+            [, $output] = $this->command();
+            $this->assertStringContainsString("Employee {$this->a->id}\n", $output);
+            $this->assertStringContainsString("  adjustment_lines 1 name: (changed, not shown)\n", $output);
+            $this->assertStringEndsWith('Label changes only: 0', $output);
+            $this->assertStringNotContainsString('Secret', $output);
+            DB::table('payroll_items')->where('id', $stored->id)->update(['final_pay' => $stored->final_pay, 'adjustments' => $stored->adjustments]);
+        }
+    }
+
+    #[TestDox('S-017.7.8 another amount, note, number of lines or order of the lines is a real difference, also with the same total')]
+    public function test_s_017_7_8_real_differences(): void
+    {
+        $this->twoLines();
+        $cases = [
+            'amounts' => [
+                '[{"name":"Secret bonus","amount":99.99,"note":"Old secret note"},{"name":"Secret rent","amount":-20.49}]',
+                ['adjustment_lines 1 amount: 99.99 -> 100.00', 'adjustment_lines 2 amount: -20.49 -> -20.50'],
+            ],
+            'note' => [
+                '[{"name":"Secret bonus","amount":100},{"name":"Secret rent","amount":-20.5}]', ['adjustment_lines 1 note: (changed, not shown)'],
+            ],
+            'one line' => ['[{"name":"Secret bonus","amount":79.5}]', [
+                'adjustment_lines 1 amount: 79.50 -> 100.00', 'adjustment_lines 2 amount: (none) -> -20.50', 'adjustment_lines 2 name: (changed, not shown)',
+            ]],
+            'a third line' => [
+                '[{"name":"Secret bonus","amount":100,"note":"Old secret note"},{"name":"Secret rent","amount":-20.5},{"name":"Secret third","amount":3}]',
+                ['adjustment_lines 3 amount: 3.00 -> (none)'],
+            ],
+            'order' => [
+                '[{"name":"Secret rent","amount":-20.5},{"name":"Secret bonus","amount":100,"note":"Old secret note"}]', ['adjustment_lines: the order changed'],
+            ],
+            'none' => [null, ['adjustment_lines 1 amount: (none) -> 100.00']],
+        ];
+        foreach ($cases as $label => [$json, $expected]) {
+            $this->storeLines($json);
+            [, $output] = $this->command();
+            $this->assertStringContainsString("Employee {$this->a->id}\n", $output, $label);
+            foreach ($expected as $line) {
+                $this->assertStringContainsString("  {$line}\n", $output, $label);
+            }
+            $this->assertStringNotContainsString('Secret', $output, $label);
+            $this->assertStringEndsWith('Different final pay: 0. Total pay difference (calculated - stored): 0.00. Label changes only: 0', $output, $label);
+        }
+
+        // Two equal amounts that changed places: only the order tells, and it is no new name.
+        DB::table('payroll_adjustments')->delete();
+        $this->adjustment($this->a, 10, 'Secret one');
+        $this->adjustment($this->a, 10, 'Secret two');
+        (new PayrollService())->computePayroll($this->nov);
+        $this->storeLines('[{"name":"Secret two","amount":10},{"name":"Secret one","amount":10}]');
+        [, $output] = $this->command();
+        $this->assertStringContainsString("  adjustment_lines: the order changed\n", $output);
+    }
+
+    #[TestDox('S-017.7.9 items the migration filled in have no difference from a fresh calculation')]
+    public function test_s_017_7_9_backfilled_items(): void
+    {
+        $migration = require base_path('database/migrations/2026_10_31_000001_itemize_payroll_adjustments.php');
+        $notes = ['Transport', str_repeat('long note ', 12), "\u{200B}Meal  allowance\n2", null, '   '];
+        foreach ($notes as $i => $note) {
+            $employee = $this->veteran((string) (970 + $i), 'Employee ' . $i);
+            $this->punchedDay($employee, '2026-11-20', self::FULL_DAY);
+            $this->adjustment($employee, $i % 2 ? -33.35 * $i : 120.10, null, $note);
+        }
+        $noteOnly = $this->veteran('980', 'Employee note');
+        $this->adjustment($noteOnly, 0, null, 'Only a note');
+        (new PayrollService())->computePayroll($this->nov);
+
+        // Back to the tables and the single adjustments of before, then the real migration.
+        $migration->down();
+        $this->assertFalse(\App\Models\PayrollAdjustment::ready());
+        $this->assertSame(0, DB::table('payroll_items')->whereNotNull('notes')->where('notes', 'like', '%: 120.10%')->count());
+        $migration->up();
+
+        $this->assertSame(5, DB::table('payroll_items')->whereNotNull('adjustment_lines')->count());
+        $this->assertNoDifference('backfilled');
+    }
+
+    #[TestDox('S-017.7.10 before the 010 migration the command stops with a clear message and writes nothing')]
+    public function test_s_017_7_10_before_the_migration(): void
+    {
+        (require base_path('database/migrations/2026_10_31_000001_itemize_payroll_adjustments.php'))->down();
+        $before = $this->wholeDatabase();
+        $this->assertSame(
+            [1, 'The payroll adjustments migration (2026_10_31_000001_itemize_payroll_adjustments) has not finished. Nothing was compared or changed.'],
+            $this->command()
+        );
+        $this->assertSame($before, $this->wholeDatabase());
+    }
+
     #[TestDox('S-017.4.5 its output and help say it cannot show what 017 changed on a run computed with 017')]
     public function test_s_017_4_5_says_what_it_cannot_show(): void
     {
@@ -201,14 +347,12 @@ class CompareCommandTest extends PayslipTestCase
         $storage = $files();
         $writes = [];
         DB::listen(function ($query) use (&$writes) {
-            if (!preg_match('/^\s*select\b/i', $query->sql)) {
-                $writes[] = $query->sql;
-            }
+            $writes = [...$writes, ...$this->writes([$query->sql])];
         });
         [$code, $output] = $this->command();
 
         $this->assertSame(0, $code);
-        $this->assertSame([], $writes, 'only SELECT queries');
+        $this->assertSame([], $writes, 'only reads');
         $this->assertSame($database, $this->wholeDatabase());
         $this->assertSame($storage, $files());
         foreach (['creating', 'created', 'saving', 'saved', 'updating', 'deleting'] as $event) {
@@ -240,6 +384,8 @@ class CompareCommandTest extends PayslipTestCase
         ]);
         [, $output] = $this->command();
         $this->assertStringContainsString('adjustments: 0.00 -> 75.50', $output);
+        $this->assertStringContainsString("  adjustment_lines 1 amount: (none) -> 75.50\n", $output);
+        $this->assertStringNotContainsString('Bonus', $output);
         $this->assertStringContainsString('final_pay: 3010.33 -> 3225.83', $output);
         $this->assertStringContainsString('Total pay difference (calculated - stored): 215.50', $output);
 

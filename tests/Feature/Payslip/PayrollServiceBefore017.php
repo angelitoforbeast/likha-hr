@@ -17,9 +17,10 @@ use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The payroll calculation as it was at 66a7bd1, before spec 017. Tests only: the new
- * results are compared with it. Nothing in it is changed except its name, and that it
- * carries its own copy of Employee::computeRequiredMandays.
+ * The payroll calculation as it is without spec 017: 010 alone, at d872bfb0. That is the one
+ * of 66a7bd1 with the adjustment lines of spec 010. Tests only: the new results are compared
+ * with it. Nothing in it is changed except its name, and that it carries its own copy of
+ * Employee::computeRequiredMandays.
  */
 class PayrollServiceBefore017
 {
@@ -55,6 +56,11 @@ class PayrollServiceBefore017
      */
     public function computePayroll(PayrollRun $run): void
     {
+        // Before anything is deleted: without the line columns the items could not be saved.
+        if (!PayrollAdjustment::ready()) {
+            throw new \RuntimeException(PayrollAdjustment::NOT_READY);
+        }
+
         $start = $run->cutoff_start;
         $end = $run->cutoff_end;
 
@@ -760,15 +766,16 @@ class PayrollServiceBefore017
         // Gross Pay = Basic Pay + OT Pay
         $grossPay = round($basePay + $otPay, 2);
 
-        // Look up any master adjustment for this (employee, cutoff) so it
-        // carries across recomputes and delete-and-recreate cycles.
-        $masterAdj = PayrollAdjustment::findFor(
+        // Look up the master adjustment lines for this (employee, cutoff) so they
+        // carry across recomputes and delete-and-recreate cycles; their sum is the adjustment.
+        $adjustmentRows = PayrollAdjustment::rowsFor(
             $employee->id,
             $run->cutoff_start->format('Y-m-d'),
             $run->cutoff_end->format('Y-m-d')
         );
-        $adjustmentAmount = $masterAdj ? (float) $masterAdj->amount : 0.0;
-        $adjustmentNotes  = $masterAdj?->notes;
+        $adjustmentLines  = PayrollAdjustment::snapshot($adjustmentRows);
+        $adjustmentAmount = PayrollAdjustment::sumOf($adjustmentLines);
+        $adjustmentNotes  = PayrollAdjustment::notesFor($adjustmentRows);
 
         // Final Pay = Gross Pay + Earnings - Deductions + Adjustments
         $finalPay = round($grossPay + $totalEarnings - $totalDeductions + $adjustmentAmount, 2);
@@ -798,6 +805,7 @@ class PayrollServiceBefore017
             'total_deductions'       => $totalDeductions,
             'gross_pay'              => $grossPay,
             'adjustments'            => $adjustmentAmount,
+            'adjustment_lines'       => $adjustmentLines,
             'final_pay'              => $finalPay,
             'notes'                  => $adjustmentNotes,
             'daily_breakdown'        => $dailyBreakdown,
@@ -880,7 +888,7 @@ class PayrollServiceBefore017
         return round(($otMinutes / 60 / $this->standardHoursPerDay) * $dailyRate * $this->otMultiplier, 2);
     }
 
-    /** Employee::computeRequiredMandays at 66a7bd1. */
+    /** Employee::computeRequiredMandays at d872bfb0. */
     protected function requiredMandays(Employee $employee, string $startDate, string $endDate): array
     {
         $period = \Carbon\CarbonPeriod::create($startDate, $endDate);

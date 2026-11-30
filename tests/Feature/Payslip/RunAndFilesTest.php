@@ -41,7 +41,7 @@ class RunAndFilesTest extends PayslipTestCase
     {
         $content = $this->actingAs($this->c)->get("/payroll/{$this->nov->id}/export-csv")->assertStatus(200)->streamedContent();
 
-        return array_map(fn ($line) => str_getcsv($line, ',', '"', '\\'), explode("\n", trim($content)));
+        return array_map(fn ($line) => str_getcsv($line, ',', '"', ''), explode("\n", trim($content)));
     }
 
     #[TestDox('S-017.3.1 the list, its totals, the print view, the CSV and the payslip agree')]
@@ -153,6 +153,84 @@ class RunAndFilesTest extends PayslipTestCase
         $this->assertSame('A note of HR', $row()[17]);
     }
 
+    #[TestDox('S-017.7.1 the payslip adds up line by line to its net pay with late, undertime, missing punch, overtime, allowance, SSS, +100 and -20')]
+    public function test_s_017_7_1_payslip_adds_up(): void
+    {
+        $this->benefit($this->a, 'Rice Allowance', 20);
+        $this->benefit($this->a, 'SSS Premium', 250);
+        $this->approveOvertime($this->a, '2026-11-19', 60);
+        $this->adjustment($this->a, 100, 'Bonus');
+        $this->adjustment($this->a, -20, 'House rent');
+        [$old, $item] = $this->compare($this->a, 'late, UT, missing punch, +100 and -20');
+        $this->assertSamePay($old, $item);
+        $this->assertSame('80.00', $item->adjustments);
+
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<?xml encoding="UTF-8">' . $this->payslipHtml($item));
+        $rows = (new \DOMXPath($dom))->query("//div[contains(concat(' ', normalize-space(@class), ' '), ' payslip-row ')]");
+        $cents = [];
+        foreach ($rows as $row) {
+            [$label, $amount] = [...array_values(array_filter(iterator_to_array($row->childNodes), fn ($node) => $node->nodeName === 'span'))];
+            $label = trim(preg_replace('/\s+/u', ' ', $label->textContent));
+            $text = trim($amount->textContent);
+            $value = (int) round((float) preg_replace('/[^\d.]/', '', $text) * 100);
+            $cents[$label] = str_starts_with($text, '(') ? -$value : $value;
+        }
+        $find = function (string $start) use ($cents) {
+            $found = array_filter($cents, fn ($label) => str_starts_with($label, $start), ARRAY_FILTER_USE_KEY);
+            $this->assertCount(1, $found, $start);
+
+            return reset($found);
+        };
+        $basic = $find('Gross Basic') + $find('Less: Absences') + $find('Less: Tardiness (22 min)')
+            + $find('Less: Undertime (184 min)') + $find('Less: Missing punch (1 day, 480 min)');
+        $additions = $find('Overtime Pay') + $find('Rice Allowance') + $find('Bonus');
+        $deductions = $find('SSS Premium') + $find('House rent');
+        $this->assertSame([10000, -2000], [$find('Bonus'), $find('House rent')]);
+        $this->assertSame($find('BASIC PAY'), $basic);
+        $this->assertSame($find('Total Additions'), $additions);
+        $this->assertSame($find('Total Deductions'), $deductions);
+        $this->assertSame($find('NET PAY'), $basic + $additions + $deductions);
+        $this->assertSame((int) round((float) $item->final_pay * 100), $find('NET PAY'));
+        $this->assertStringContainsString(self::PUNCH_WARNING, $this->payslip($item));
+    }
+
+    #[TestDox('S-017.7.2 the CSV has a column per line name, 017 fills Late and Early, and the whole note cannot start a formula')]
+    public function test_s_017_7_2_csv_of_both(): void
+    {
+        $this->adjustment($this->a, 100, 'Bonus');
+        $this->adjustment($this->a, -20, 'x\\" trick');
+        $this->adjustment($this->a, 0, null, '=SUM(A1)');
+        $this->item($this->a);
+        $lines = $this->csv();
+        $this->assertSame(['Gross Pay', 'Bonus', 'x\\" trick', 'Adjustments', 'Final Pay', 'Notes'], array_slice($lines[0], 14));
+
+        $row = array_combine($lines[0], collect($lines)->firstWhere(0, 'Employee A'));
+        $this->assertSame(['22', '664', '20.17', '608.67'], [$row['Late Min'], $row['Early Min'], $row['Late Ded.'], $row['Early Ded.']]);
+        $this->assertSame(['100.00', '-20.00', '80.00'], [$row['Bonus'], $row['x\\" trick'], $row['Adjustments']]);
+        $this->assertStringStartsWith("'=SUM(A1) | Early Min and Early Ded. include missing punch", $row['Notes']);
+        $this->assertStringContainsString('Needs check: ' . self::PUNCH_WARNING, $row['Notes']);
+    }
+
+    #[TestDox('S-017.7.3 the run page shows 017 warnings and minutes beside the lines; before the 010 migration it says so and offers no edit')]
+    public function test_s_017_7_3_run_page_of_both(): void
+    {
+        $this->adjustment($this->a, 100, 'Bonus');
+        $this->item($this->a);
+        $html = $this->list();
+        $this->assertStringContainsString('Needs check: ' . self::PUNCH_WARNING, $html);
+        $this->assertStringContainsString('title="Bonus: 100.00"', $html);
+        $this->assertStringContainsString('id="adjModal"', $html);
+        $this->assertStringContainsString(' 22 184 480 ', $this->text($html));
+
+        (require base_path('database/migrations/2026_10_31_000001_itemize_payroll_adjustments.php'))->down();
+        $html = $this->list();
+        $this->assertStringContainsString(\App\Models\PayrollAdjustment::NOT_READY, $html);
+        $this->assertStringContainsString('Needs check: ' . self::PUNCH_WARNING, $html);
+        $this->assertStringNotContainsString('id="adjModal"', $html);
+        $this->assertStringContainsString('Less: Missing punch (1 day, 480 min)', $this->payslip(PayrollItem::where('payroll_run_id', $this->nov->id)->firstOrFail()));
+    }
+
     #[TestDox('S-017.3.1 text from a stored item is escaped on every screen')]
     public function test_s_017_3_1_text_is_escaped(): void
     {
@@ -176,12 +254,14 @@ class RunAndFilesTest extends PayslipTestCase
     {
         $item = $this->item($this->a);
         $this->actingAs($this->c)->postJson("/payroll/{$this->nov->id}/adjustment", [
-            'payroll_item_id' => $item->id, 'adjustments' => 150.25, 'notes' => 'Transport',
-        ])->assertJson(['success' => true]);
+            'payroll_item_id' => $item->id,
+            'lines' => [['name' => 'Transport', 'amount' => '200.50'], ['name' => 'House rent', 'amount' => '-50.25']],
+        ])->assertStatus(200)->assertJson(['success' => true, 'adjustments' => '150.25']);
 
         $this->actingAs($this->c)->post("/payroll/{$this->nov->id}/recompute")->assertStatus(302);
         $after = PayrollItem::where('payroll_run_id', $this->nov->id)->where('employee_id', $this->a->id)->firstOrFail();
-        $this->assertSame(['150.25', 'Transport'], [$after->adjustments, $after->notes]);
+        $this->assertSame(['150.25', null], [$after->adjustments, $after->notes]);
+        $this->assertEquals([['name' => 'Transport', 'amount' => 200.5], ['name' => 'House rent', 'amount' => -50.25]], $after->adjustment_lines);
         $this->assertEquals(round((float) $item->final_pay + 150.25, 2), (float) $after->final_pay);
         $this->assertSame($this->oldItem($this->a)->final_pay, $after->final_pay);
     }

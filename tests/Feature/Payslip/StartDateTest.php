@@ -62,6 +62,19 @@ class StartDateTest extends PayslipTestCase
         $this->assertStringContainsString('12m 64m', $page, 'the totals row');
     }
 
+    #[TestDox('S-017.7.4 the example with +100 and -20 pays 3,090.33')]
+    public function test_s_017_7_4_example_with_lines(): void
+    {
+        $this->exampleDays($this->a);
+        $this->adjustment($this->a, 100, 'Bonus');
+        $this->adjustment($this->a, -20, 'House rent');
+        [$old, $new] = $this->compare($this->a, 'example, +100 and -20');
+
+        $this->assertSame(['3010.33', '80.00', '3090.33'], [$new->base_pay, $new->adjustments, $new->final_pay]);
+        $this->assertEquals([['name' => 'Bonus', 'amount' => 100], ['name' => 'House rent', 'amount' => -20]], $new->adjustment_lines);
+        $this->assertSamePay($old, $new);
+    }
+
     /* ── 1.2 ── */
 
     #[TestDox('S-017.1.2 the start on the first day, the last day and before the cutoff')]

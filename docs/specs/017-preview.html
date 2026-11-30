@@ -1,0 +1,2402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec 017 preview</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;margin:0;background:#f4f6f8;color:#212529}
+main{max-width:1500px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;margin:0 0 8px}h2{font-size:1.2rem;margin:40px 0 4px}h3{font-size:.95rem;margin:16px 0 8px}h4{font-size:1.4rem;margin:0}
+.lead{max-width:80ch;color:#495057;margin:0}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,620px),1fr));gap:24px;align-items:start}
+.pair>div{min-width:0}
+.card{background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.15);overflow:hidden}
+.table-responsive{overflow-x:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+table{border-collapse:collapse;width:100%}th,td{padding:4px;border:1px solid #dee2e6;text-align:left}
+.table-dark th,.table-dark td{background:#212529;color:#fff}.table-light th{background:#f8f9fa}
+.table-secondary td{background:#e2e3e5}.table-danger td{background:#f8d7da}.table-warning td{background:#fff3cd}.table-info td{background:#cff4fc}
+.table-secondary.text-muted td{color:#495057}
+.text-end{text-align:right!important}.text-center{text-align:center!important}
+.text-danger{color:#b02a37}.text-success{color:#146c43}.text-muted{color:#5c636a}.text-dark{color:#212529}.text-warning{color:#8a6100}.text-info{color:#087990}
+.fw-bold{font-weight:700}.fw-semibold{font-weight:600}.fw-normal{font-weight:400}.small{font-size:.85em}.fs-5{font-size:1.2rem}.fs-6{font-size:1rem}
+.row{display:flex;flex-wrap:wrap}.col{flex:1 0 0}.col-6{width:50%}.col-3{width:25%}
+.mb-1{margin-bottom:4px}.mb-2{margin-bottom:8px}.mb-3{margin-bottom:16px}.mt-3{margin-top:16px}.p-4{padding:24px}.pb-0{padding-bottom:0}
+.d-flex{display:flex}.justify-content-between{justify-content:space-between}
+.badge{display:inline-block;padding:3px 8px;border-radius:4px;font-size:.75rem;font-weight:700}.bg-warning{background:#ffc107;color:#212529}
+.alert{padding:8px 12px;border:1px solid;border-radius:4px}.alert-warning{background:#fff3cd;border-color:#ffda6a;color:#4d3800}.alert-secondary{background:#e2e3e5;border-color:#c4c8cb}
+.bi-exclamation-triangle-fill::before{content:"\26A0";font-style:normal}.bi-info-circle::before{content:"\24D8";font-style:normal}
+.payslip-header{background:#1a3c5e;color:#fff}
+.payslip-section-title{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:#5c636a;border-bottom:2px solid #e9ecef;padding-bottom:4px;margin-bottom:8px}
+.payslip-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:.85rem}
+.payslip-row.sub-deduction{padding-left:16px;color:#b02a37;font-size:.82rem}
+.payslip-row.total{font-weight:700;border-top:2px solid #333;padding-top:6px;margin-top:4px;font-size:.95rem}
+.payslip-row.net-pay{font-weight:700;border-top:3px double #333;padding-top:8px;margin-top:8px;font-size:1.15rem;color:#1a3c5e}
+.payslip-divider{border-top:1px dashed #ccc;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Payroll starts on the start date, and the payslip names every deducted minute</h1>
+<p class="lead">Spec 017. Made-up people and days. Each "before" is the payslip and list as they were, and each "after" is the new one, for the same attendance. The app's colours and spacing are simplified here. All three start on Nov 18, the cutoff is Nov 11–25, and the rate is ₱440.00.</p>
+
+<h2>1. One punch before the start date (Employee A)</h2>
+<p class="lead">Nov 16 has one punch and no pay. Net pay is ₱3,010.33 before and after. Nov 18 now shows its 64 minutes of undertime in the table.</p>
+<div class="pair"><div><h3>Before</h3><div class="card border-0 shadow-sm payslip-card">
+    <div class="payslip-header p-4">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h4 class="mb-1 fw-bold">PAYSLIP</h4>
+                <div class="small opacity-75">
+                    Cutoff: Nov 11 — Nov 25, 2026
+                </div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-warning text-dark">
+                    DRAFT
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="p-4 pb-0">
+        <div class="row mb-3">
+            <div class="col-6">
+                <div class="small text-muted">Employee</div>
+                <div class="fw-bold fs-6">Employee A</div>
+            </div>
+            <div class="col-3">
+                <div class="small text-muted">Department</div>
+                <div class="fw-semibold">—</div>
+            </div>
+            <div class="col-3 text-end">
+                <div class="small text-muted">Daily Rate</div>
+                <div class="fw-semibold">₱440.00</div>
+            </div>
+        </div>
+                <div class="row mb-3">
+            <div class="col text-center">
+                <div class="small text-muted">Required Days</div>
+                <div class="fw-bold fs-5">14</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Days Worked</div>
+                <div class="fw-bold fs-5 text-success">8</div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Absent</div>
+                <div class="fw-bold fs-5 text-danger">6</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Late + UT (min)</div>
+                <div class="fw-bold fs-5 text-warning">
+                    556
+                </div>
+            </div>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-wallet2"></i> Basic Pay</div>
+                <div class="payslip-row">
+            <span>Gross Basic (8 days worked)</span>
+            <span>₱6,160.00</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Absences (6 days)</span>
+            <span>(₱2,640.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Tardiness (492 min)</span>
+            <span>(₱451.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Undertime (64 min)</span>
+            <span>(₱58.67)</span>
+        </div>
+        <div class="payslip-row total">
+            <span>BASIC PAY</span>
+            <span>₱3,010.33</span>
+        </div>
+                        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
+        <div style="overflow-x:auto;">
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="text-center">In</th>
+                    <th class="text-center">L-Out</th>
+                    <th class="text-center">L-In</th>
+                    <th class="text-center">Out</th>
+                    <th class="text-end">Hours</th>
+                    <th class="text-end">Late</th>
+                    <th class="text-end">UT</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr class="table-danger" style="">
+                    <td>Nov 11</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 12</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 13</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 14</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 15</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 16</td>
+                    <td>Absent</td>
+                    <td class="text-center">10:27</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end text-danger">480m</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 17</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 18</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">12:56</td>
+                    <td class="text-center">15:12</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">6.73h</td>
+                    <td class="text-end text-danger">12m</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱370.33</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 19</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 20</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 21</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 22</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 23</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 24</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="table-secondary" style="">
+                    <td>Nov 25</td>
+                    <td>Rest Day</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end"><s style="opacity:0.6">₱0.00</s></td>
+                </tr>
+                        </tbody>
+            <tfoot class="table-dark fw-bold" style="font-size:0.78rem;">
+                <tr>
+                    <td colspan="6" class="text-end">TOTALS</td>
+                    <td class="text-end">54.7h</td>
+                    <td class="text-end">12m</td>
+                    <td class="text-end">480m</td>
+                    <td class="text-end">—</td>
+                    <td></td>
+                    <td class="text-end">₱3,010.33</td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-row net-pay">
+            <span>NET PAY</span>
+            <span>₱3,010.33</span>
+        </div>
+        <div class="mt-3 mb-3 small text-muted text-center">
+            Generated on Nov 30, 2026 03:39 PM • Payroll Run #2
+        </div>
+    </div>
+</div></div><div><h3>After</h3><div class="card border-0 shadow-sm payslip-card">
+    <div class="payslip-header p-4">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h4 class="mb-1 fw-bold">PAYSLIP</h4>
+                <div class="small opacity-75">
+                    Cutoff: Nov 11 — Nov 25, 2026
+                </div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-warning text-dark">
+                    DRAFT
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="p-4 pb-0">
+        <div class="row mb-3">
+            <div class="col-6">
+                <div class="small text-muted">Employee</div>
+                <div class="fw-bold fs-6">Employee A</div>
+            </div>
+            <div class="col-3">
+                <div class="small text-muted">Department</div>
+                <div class="fw-semibold">—</div>
+            </div>
+            <div class="col-3 text-end">
+                <div class="small text-muted">Daily Rate</div>
+                <div class="fw-semibold">₱440.00</div>
+            </div>
+        </div>
+                <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill"></i> Punches before start date (Nov 18). Check the start date or the missing punches.</div>
+                <div class="row mb-3">
+            <div class="col text-center">
+                <div class="small text-muted">Required Days</div>
+                <div class="fw-bold fs-5">7</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Days Worked</div>
+                <div class="fw-bold fs-5 text-success">7</div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Absent</div>
+                <div class="fw-bold fs-5 ">0</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Late + UT (min)</div>
+                <div class="fw-bold fs-5 text-warning">
+                    76
+                </div>
+            </div>
+                    </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-wallet2"></i> Basic Pay</div>
+                <div class="payslip-row">
+            <span>Gross Basic (7 days worked)</span>
+            <span>₱3,080.00</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Tardiness (12 min)</span>
+            <span>(₱11.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Undertime (64 min)</span>
+            <span>(₱58.67)</span>
+        </div>
+        <div class="payslip-row total">
+            <span>BASIC PAY</span>
+            <span>₱3,010.33</span>
+        </div>
+                        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
+        <div style="overflow-x:auto;">
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="text-center">In</th>
+                    <th class="text-center">L-Out</th>
+                    <th class="text-center">L-In</th>
+                    <th class="text-center">Out</th>
+                    <th class="text-end">Hours</th>
+                    <th class="text-end">Late</th>
+                    <th class="text-end">UT</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 11</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 12</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 13</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 14</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 15</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 16</td>
+                    <td>
+                        Before start
+                                                <div class="text-dark fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> Punches before start date (Nov 18). Check the start date or the missing punches.</div>
+                                            </td>
+                    <td class="text-center">10:27</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 17</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 18</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">12:56</td>
+                    <td class="text-center">15:12</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">6.73h</td>
+                                        <td class="text-end text-danger">12m</td>
+                    <td class="text-end text-danger">64m</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱370.33</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 19</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 20</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 21</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 22</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 23</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 24</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="table-secondary" style="">
+                    <td style="white-space:nowrap;">Nov 25</td>
+                    <td>
+                        Rest Day
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end"><s style="opacity:0.6">₱0.00</s></td>
+                                    </tr>
+                        </tbody>
+            <tfoot class="table-dark fw-bold" style="font-size:0.78rem;">
+                <tr>
+                    <td colspan="6" class="text-end">TOTALS</td>
+                    <td class="text-end">54.7h</td>
+                    <td class="text-end">12m</td>
+                    <td class="text-end">64m</td>
+                    <td class="text-end">—</td>
+                    <td></td>
+                    <td class="text-end">₱3,010.33</td>
+                </tr>
+                            </tfoot>
+        </table>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-row net-pay">
+            <span>NET PAY</span>
+            <span>₱3,010.33</span>
+        </div>
+        <div class="mt-3 mb-3 small text-muted text-center">
+            Generated on Nov 30, 2026 03:39 PM • Payroll Run #2
+        </div>
+    </div>
+</div></div></div>
+
+<h2>2. A worked day before the start date (Employee B)</h2>
+<p class="lead">Nov 13 is paid and counted as before, and the payslip asks HR to check the start date.</p>
+<div class="pair"><div><h3>Before</h3><div class="card border-0 shadow-sm payslip-card">
+    <div class="payslip-header p-4">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h4 class="mb-1 fw-bold">PAYSLIP</h4>
+                <div class="small opacity-75">
+                    Cutoff: Nov 11 — Nov 25, 2026
+                </div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-warning text-dark">
+                    DRAFT
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="p-4 pb-0">
+        <div class="row mb-3">
+            <div class="col-6">
+                <div class="small text-muted">Employee</div>
+                <div class="fw-bold fs-6">Employee B</div>
+            </div>
+            <div class="col-3">
+                <div class="small text-muted">Department</div>
+                <div class="fw-semibold">—</div>
+            </div>
+            <div class="col-3 text-end">
+                <div class="small text-muted">Daily Rate</div>
+                <div class="fw-semibold">₱440.00</div>
+            </div>
+        </div>
+                <div class="row mb-3">
+            <div class="col text-center">
+                <div class="small text-muted">Required Days</div>
+                <div class="fw-bold fs-5">14</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Days Worked</div>
+                <div class="fw-bold fs-5 text-success">8</div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Absent</div>
+                <div class="fw-bold fs-5 text-danger">6</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Late + UT (min)</div>
+                <div class="fw-bold fs-5 text-warning">
+                    76
+                </div>
+            </div>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-wallet2"></i> Basic Pay</div>
+                <div class="payslip-row">
+            <span>Gross Basic (8 days worked)</span>
+            <span>₱6,160.00</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Absences (6 days)</span>
+            <span>(₱2,640.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Tardiness (12 min)</span>
+            <span>(₱11.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Undertime (64 min)</span>
+            <span>(₱58.67)</span>
+        </div>
+        <div class="payslip-row total">
+            <span>BASIC PAY</span>
+            <span>₱3,450.33</span>
+        </div>
+                        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
+        <div style="overflow-x:auto;">
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="text-center">In</th>
+                    <th class="text-center">L-Out</th>
+                    <th class="text-center">L-In</th>
+                    <th class="text-center">Out</th>
+                    <th class="text-end">Hours</th>
+                    <th class="text-end">Late</th>
+                    <th class="text-end">UT</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr class="table-danger" style="">
+                    <td>Nov 11</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 12</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 13</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 14</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 15</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 16</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 17</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 18</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">12:56</td>
+                    <td class="text-center">15:12</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">6.73h</td>
+                    <td class="text-end text-danger">12m</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱370.33</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 19</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 20</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 21</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 22</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 23</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 24</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="table-secondary" style="">
+                    <td>Nov 25</td>
+                    <td>Rest Day</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end"><s style="opacity:0.6">₱0.00</s></td>
+                </tr>
+                        </tbody>
+            <tfoot class="table-dark fw-bold" style="font-size:0.78rem;">
+                <tr>
+                    <td colspan="6" class="text-end">TOTALS</td>
+                    <td class="text-end">62.7h</td>
+                    <td class="text-end">12m</td>
+                    <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                    <td></td>
+                    <td class="text-end">₱3,450.33</td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-row net-pay">
+            <span>NET PAY</span>
+            <span>₱3,450.33</span>
+        </div>
+        <div class="mt-3 mb-3 small text-muted text-center">
+            Generated on Nov 30, 2026 03:39 PM • Payroll Run #2
+        </div>
+    </div>
+</div></div><div><h3>After</h3><div class="card border-0 shadow-sm payslip-card">
+    <div class="payslip-header p-4">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h4 class="mb-1 fw-bold">PAYSLIP</h4>
+                <div class="small opacity-75">
+                    Cutoff: Nov 11 — Nov 25, 2026
+                </div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-warning text-dark">
+                    DRAFT
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="p-4 pb-0">
+        <div class="row mb-3">
+            <div class="col-6">
+                <div class="small text-muted">Employee</div>
+                <div class="fw-bold fs-6">Employee B</div>
+            </div>
+            <div class="col-3">
+                <div class="small text-muted">Department</div>
+                <div class="fw-semibold">—</div>
+            </div>
+            <div class="col-3 text-end">
+                <div class="small text-muted">Daily Rate</div>
+                <div class="fw-semibold">₱440.00</div>
+            </div>
+        </div>
+                <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill"></i> Worked before start date (Nov 18). Check the start date.</div>
+                <div class="row mb-3">
+            <div class="col text-center">
+                <div class="small text-muted">Required Days</div>
+                <div class="fw-bold fs-5">8</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Days Worked</div>
+                <div class="fw-bold fs-5 text-success">8</div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Absent</div>
+                <div class="fw-bold fs-5 ">0</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Late + UT (min)</div>
+                <div class="fw-bold fs-5 text-warning">
+                    76
+                </div>
+            </div>
+                    </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-wallet2"></i> Basic Pay</div>
+                <div class="payslip-row">
+            <span>Gross Basic (8 days worked)</span>
+            <span>₱3,520.00</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Tardiness (12 min)</span>
+            <span>(₱11.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Undertime (64 min)</span>
+            <span>(₱58.67)</span>
+        </div>
+        <div class="payslip-row total">
+            <span>BASIC PAY</span>
+            <span>₱3,450.33</span>
+        </div>
+                        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
+        <div style="overflow-x:auto;">
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="text-center">In</th>
+                    <th class="text-center">L-Out</th>
+                    <th class="text-center">L-In</th>
+                    <th class="text-center">Out</th>
+                    <th class="text-end">Hours</th>
+                    <th class="text-end">Late</th>
+                    <th class="text-end">UT</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 11</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 12</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 13</td>
+                    <td>
+                        Regular
+                                                <div class="text-dark fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> Worked before start date (Nov 18). Check the start date.</div>
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 14</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 15</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 16</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 17</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 18</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">12:56</td>
+                    <td class="text-center">15:12</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">6.73h</td>
+                                        <td class="text-end text-danger">12m</td>
+                    <td class="text-end text-danger">64m</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱370.33</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 19</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 20</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 21</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 22</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 23</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 24</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="table-secondary" style="">
+                    <td style="white-space:nowrap;">Nov 25</td>
+                    <td>
+                        Rest Day
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end"><s style="opacity:0.6">₱0.00</s></td>
+                                    </tr>
+                        </tbody>
+            <tfoot class="table-dark fw-bold" style="font-size:0.78rem;">
+                <tr>
+                    <td colspan="6" class="text-end">TOTALS</td>
+                    <td class="text-end">62.7h</td>
+                    <td class="text-end">12m</td>
+                    <td class="text-end">64m</td>
+                    <td class="text-end">—</td>
+                    <td></td>
+                    <td class="text-end">₱3,450.33</td>
+                </tr>
+                            </tfoot>
+        </table>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-row net-pay">
+            <span>NET PAY</span>
+            <span>₱3,450.33</span>
+        </div>
+        <div class="mt-3 mb-3 small text-muted text-center">
+            Generated on Nov 30, 2026 03:39 PM • Payroll Run #2
+        </div>
+    </div>
+</div></div></div>
+
+<h2>3. A missing-punch day after the start date (Employee C)</h2>
+<p class="lead">Nov 20 has one punch. Its pay and days worked are the same as before. Its 480 minutes now have their own name.</p>
+<div class="pair"><div><h3>Before</h3><div class="card border-0 shadow-sm payslip-card">
+    <div class="payslip-header p-4">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h4 class="mb-1 fw-bold">PAYSLIP</h4>
+                <div class="small opacity-75">
+                    Cutoff: Nov 11 — Nov 25, 2026
+                </div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-warning text-dark">
+                    DRAFT
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="p-4 pb-0">
+        <div class="row mb-3">
+            <div class="col-6">
+                <div class="small text-muted">Employee</div>
+                <div class="fw-bold fs-6">Employee C</div>
+            </div>
+            <div class="col-3">
+                <div class="small text-muted">Department</div>
+                <div class="fw-semibold">—</div>
+            </div>
+            <div class="col-3 text-end">
+                <div class="small text-muted">Daily Rate</div>
+                <div class="fw-semibold">₱440.00</div>
+            </div>
+        </div>
+                <div class="row mb-3">
+            <div class="col text-center">
+                <div class="small text-muted">Required Days</div>
+                <div class="fw-bold fs-5">14</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Days Worked</div>
+                <div class="fw-bold fs-5 text-success">7</div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Absent</div>
+                <div class="fw-bold fs-5 text-danger">7</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Late + UT (min)</div>
+                <div class="fw-bold fs-5 text-warning">
+                    480
+                </div>
+            </div>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-wallet2"></i> Basic Pay</div>
+                <div class="payslip-row">
+            <span>Gross Basic (7 days worked)</span>
+            <span>₱6,160.00</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Absences (7 days)</span>
+            <span>(₱3,080.00)</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Tardiness (480 min)</span>
+            <span>(₱440.00)</span>
+        </div>
+        <div class="payslip-row total">
+            <span>BASIC PAY</span>
+            <span>₱2,640.00</span>
+        </div>
+                        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
+        <div style="overflow-x:auto;">
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="text-center">In</th>
+                    <th class="text-center">L-Out</th>
+                    <th class="text-center">L-In</th>
+                    <th class="text-center">Out</th>
+                    <th class="text-end">Hours</th>
+                    <th class="text-end">Late</th>
+                    <th class="text-end">UT</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr class="table-danger" style="">
+                    <td>Nov 11</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 12</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 13</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 14</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 15</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 16</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 17</td>
+                    <td>Absent</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 18</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 19</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="table-danger" style="">
+                    <td>Nov 20</td>
+                    <td>Absent</td>
+                    <td class="text-center">08:05</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end text-danger">480m</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 21</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 22</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 23</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="" style="">
+                    <td>Nov 24</td>
+                    <td>Regular</td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                </tr>
+                                            <tr class="table-secondary" style="">
+                    <td>Nov 25</td>
+                    <td>Rest Day</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                    <td class="text-end">₱440.00</td>
+                    <td class="text-end"><s style="opacity:0.6">₱0.00</s></td>
+                </tr>
+                        </tbody>
+            <tfoot class="table-dark fw-bold" style="font-size:0.78rem;">
+                <tr>
+                    <td colspan="6" class="text-end">TOTALS</td>
+                    <td class="text-end">48h</td>
+                    <td class="text-end">—</td>
+                    <td class="text-end">480m</td>
+                    <td class="text-end">—</td>
+                    <td></td>
+                    <td class="text-end">₱2,640.00</td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-row net-pay">
+            <span>NET PAY</span>
+            <span>₱2,640.00</span>
+        </div>
+        <div class="mt-3 mb-3 small text-muted text-center">
+            Generated on Nov 30, 2026 03:39 PM • Payroll Run #2
+        </div>
+    </div>
+</div></div><div><h3>After</h3><div class="card border-0 shadow-sm payslip-card">
+    <div class="payslip-header p-4">
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h4 class="mb-1 fw-bold">PAYSLIP</h4>
+                <div class="small opacity-75">
+                    Cutoff: Nov 11 — Nov 25, 2026
+                </div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-warning text-dark">
+                    DRAFT
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="p-4 pb-0">
+        <div class="row mb-3">
+            <div class="col-6">
+                <div class="small text-muted">Employee</div>
+                <div class="fw-bold fs-6">Employee C</div>
+            </div>
+            <div class="col-3">
+                <div class="small text-muted">Department</div>
+                <div class="fw-semibold">—</div>
+            </div>
+            <div class="col-3 text-end">
+                <div class="small text-muted">Daily Rate</div>
+                <div class="fw-semibold">₱440.00</div>
+            </div>
+        </div>
+                <div class="row mb-3">
+            <div class="col text-center">
+                <div class="small text-muted">Required Days</div>
+                <div class="fw-bold fs-5">7</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Days Worked</div>
+                <div class="fw-bold fs-5 text-success">7</div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Absent</div>
+                <div class="fw-bold fs-5 ">0</div>
+            </div>
+            <div class="col text-center">
+                <div class="small text-muted">Late + UT (min)</div>
+                <div class="fw-bold fs-5 ">
+                    0
+                </div>
+            </div>
+                        <div class="col text-center">
+                <div class="small text-muted">Missing punch (min)</div>
+                <div class="fw-bold fs-5 text-warning">480</div>
+            </div>
+                    </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-wallet2"></i> Basic Pay</div>
+                <div class="payslip-row">
+            <span>Gross Basic (7 days worked)</span>
+            <span>₱3,080.00</span>
+        </div>
+                <div class="payslip-row sub-deduction">
+            <span>Less: Missing punch (1 day, 480 min)</span>
+            <span>(₱440.00)</span>
+        </div>
+        <div class="payslip-row total">
+            <span>BASIC PAY</span>
+            <span>₱2,640.00</span>
+        </div>
+                        <div class="payslip-divider"></div>
+        <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
+        <div style="overflow-x:auto;">
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th class="text-center">In</th>
+                    <th class="text-center">L-Out</th>
+                    <th class="text-center">L-In</th>
+                    <th class="text-center">Out</th>
+                    <th class="text-end">Hours</th>
+                    <th class="text-end">Late</th>
+                    <th class="text-end">UT</th>
+                    <th class="text-end">OT</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                        <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 11</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 12</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 13</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 14</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 15</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 16</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="table-secondary text-muted" style="">
+                    <td style="white-space:nowrap;">Nov 17</td>
+                    <td>
+                        Before start
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">—</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 18</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 19</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="table-danger" style="">
+                    <td style="white-space:nowrap;">Nov 20</td>
+                    <td>
+                        Missing punch
+                                            </td>
+                    <td class="text-center">08:05</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                                        <td class="text-end text-danger" colspan="2">Missing punch 480m</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱0.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 21</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 22</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 23</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="" style="">
+                    <td style="white-space:nowrap;">Nov 24</td>
+                    <td>
+                        Regular
+                                            </td>
+                    <td class="text-center">08:00</td>
+                    <td class="text-center">14:00</td>
+                    <td class="text-center">15:00</td>
+                    <td class="text-center">17:00</td>
+                    <td class="text-end">8h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end">₱440.00</td>
+                                    </tr>
+                                            <tr class="table-secondary" style="">
+                    <td style="white-space:nowrap;">Nov 25</td>
+                    <td>
+                        Rest Day
+                                            </td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">—</td>
+                    <td class="text-end">0h</td>
+                                        <td class="text-end ">—</td>
+                    <td class="text-end ">—</td>
+                                        <td class="text-end ">—</td>
+                                        <td class="text-end">₱440.00</td>
+                    <td class="text-end"><s style="opacity:0.6">₱0.00</s></td>
+                                    </tr>
+                        </tbody>
+            <tfoot class="table-dark fw-bold" style="font-size:0.78rem;">
+                <tr>
+                    <td colspan="6" class="text-end">TOTALS</td>
+                    <td class="text-end">48h</td>
+                    <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                    <td></td>
+                    <td class="text-end">₱2,640.00</td>
+                </tr>
+                                <tr>
+                    <td colspan="7" class="text-end">MISSING PUNCH (1 day)</td>
+                    <td colspan="2" class="text-end">480m</td>
+                    <td colspan="3"></td>
+                </tr>
+                            </tfoot>
+        </table>
+        </div>
+        <div class="payslip-divider"></div>
+        <div class="payslip-row net-pay">
+            <span>NET PAY</span>
+            <span>₱2,640.00</span>
+        </div>
+        <div class="mt-3 mb-3 small text-muted text-center">
+            Generated on Nov 30, 2026 03:39 PM • Payroll Run #2
+        </div>
+    </div>
+</div></div></div>
+
+<h2>4. The payroll run's list</h2>
+<h3>Before</h3><div class="table-responsive">
+            <table class="table table-hover table-sm mb-0" style="font-size: 0.78rem;">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Employee</th>
+                        <th>Dept</th>
+                        <th class="text-end" style="font-size:0.7rem;">Daily<br>Rate</th>
+                        <th class="text-center" style="font-size:0.7rem;">Req.<br>Days</th>
+                        <th class="text-center" style="font-size:0.7rem;">Days<br>Worked</th>
+                        <th class="text-center" style="font-size:0.7rem;">Absent</th>
+                        <th class="text-center" style="font-size:0.7rem;">Late<br>Min</th>
+                        <th class="text-center" style="font-size:0.7rem;">UT<br>Min</th>
+                        <th class="text-end" style="background:#2c5f2d;color:#fff;">Basic Pay</th>
+                        <th class="text-end text-success" style="font-size:0.7rem;">Earnings</th>
+                        <th class="text-end text-danger" style="font-size:0.7rem;">Deductions</th>
+                        <th class="text-end">Adj.</th>
+                        <th class="text-end fw-bold" style="background:#1a3c5e;color:#fff;">NET PAY</th>
+                        <th class="text-center" style="width:80px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                                        <tr>
+                        <td class="fw-semibold">Employee A</td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">440.00</td>
+                        <td class="text-center">14</td>
+                        <td class="text-center">8</td>
+                        <td class="text-center text-danger fw-bold">
+                            6
+                        </td>
+                        <td class="text-center text-danger">
+                            492
+                        </td>
+                        <td class="text-center text-danger">
+                            64
+                        </td>
+                        <td class="text-end fw-semibold">3,010.33</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell">
+                            0.00
+                        </td>
+                        <td class="text-end fw-bold final-cell">
+                            3,010.33
+                        </td>
+                        <td class="text-center">
+                                                    </td>
+                    </tr>
+                                        <tr>
+                        <td class="fw-semibold">Employee B</td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">440.00</td>
+                        <td class="text-center">14</td>
+                        <td class="text-center">8</td>
+                        <td class="text-center text-danger fw-bold">
+                            6
+                        </td>
+                        <td class="text-center text-danger">
+                            12
+                        </td>
+                        <td class="text-center text-danger">
+                            64
+                        </td>
+                        <td class="text-end fw-semibold">3,450.33</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell">
+                            0.00
+                        </td>
+                        <td class="text-end fw-bold final-cell">
+                            3,450.33
+                        </td>
+                        <td class="text-center">
+                                                    </td>
+                    </tr>
+                                        <tr>
+                        <td class="fw-semibold">Employee C</td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">440.00</td>
+                        <td class="text-center">14</td>
+                        <td class="text-center">7</td>
+                        <td class="text-center text-danger fw-bold">
+                            7
+                        </td>
+                        <td class="text-center text-danger">
+                            480
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-end fw-semibold">2,640.00</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell">
+                            0.00
+                        </td>
+                        <td class="text-end fw-bold final-cell">
+                            2,640.00
+                        </td>
+                        <td class="text-center">
+                                                    </td>
+                    </tr>
+                                    </tbody>
+                                <tfoot class="table-dark fw-bold">
+                    <tr>
+                        <td colspan="2">TOTALS (3 employees)</td>
+                        <td></td>
+                        <td class="text-center">42</td>
+                        <td class="text-center">23</td>
+                        <td class="text-center">19</td>
+                        <td class="text-center">984</td>
+                        <td class="text-center">128</td>
+                        <td class="text-end">9,100.66</td>
+                        <td class="text-end text-success">0.00</td>
+                        <td class="text-end text-danger">0.00</td>
+                        <td class="text-end">0.00</td>
+                        <td class="text-end">9,100.66</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                            </table>
+        </div>
+<h3>After</h3><div class="table-responsive">
+            <table class="table table-hover table-sm mb-0" style="font-size: 0.78rem;">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Employee</th>
+                        <th>Dept</th>
+                        <th class="text-end" style="font-size:0.7rem;">Daily<br>Rate</th>
+                        <th class="text-center" style="font-size:0.7rem;">Req.<br>Days</th>
+                        <th class="text-center" style="font-size:0.7rem;">Days<br>Worked</th>
+                        <th class="text-center" style="font-size:0.7rem;">Absent</th>
+                        <th class="text-center" style="font-size:0.7rem;">Late<br>Min</th>
+                        <th class="text-center" style="font-size:0.7rem;">UT<br>Min</th>
+                        <th class="text-center" style="font-size:0.7rem;">Missing<br>Punch Min</th>
+                        <th class="text-end" style="background:#2c5f2d;color:#fff;">Basic Pay</th>
+                        <th class="text-end text-success" style="font-size:0.7rem;">Earnings</th>
+                        <th class="text-end text-danger" style="font-size:0.7rem;">Deductions</th>
+                        <th class="text-end">Adj.</th>
+                        <th class="text-end fw-bold" style="background:#1a3c5e;color:#fff;">NET PAY</th>
+                        <th class="text-center" style="width:80px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                                                            <tr>
+                        <td class="fw-semibold">
+                            Employee A
+                                                        <div class="text-danger" style="font-size:0.7rem;"><i class="bi bi-exclamation-triangle-fill"></i> Needs check: Punches before start date (Nov 18). Check the start date or the missing punches.</div>
+                                                                                </td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">440.00</td>
+                        <td class="text-center">7</td>
+                        <td class="text-center">7</td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-center text-danger">
+                            12
+                        </td>
+                        <td class="text-center text-danger">
+                            64
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-end fw-semibold">3,010.33</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell">
+                            0.00
+                        </td>
+                        <td class="text-end fw-bold final-cell">
+                            3,010.33
+                        </td>
+                        <td class="text-center">
+                                                    </td>
+                    </tr>
+                                                            <tr>
+                        <td class="fw-semibold">
+                            Employee B
+                                                        <div class="text-danger" style="font-size:0.7rem;"><i class="bi bi-exclamation-triangle-fill"></i> Needs check: Worked before start date (Nov 18). Check the start date.</div>
+                                                                                </td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">440.00</td>
+                        <td class="text-center">8</td>
+                        <td class="text-center">8</td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-center text-danger">
+                            12
+                        </td>
+                        <td class="text-center text-danger">
+                            64
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-end fw-semibold">3,450.33</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell">
+                            0.00
+                        </td>
+                        <td class="text-end fw-bold final-cell">
+                            3,450.33
+                        </td>
+                        <td class="text-center">
+                                                    </td>
+                    </tr>
+                                                            <tr>
+                        <td class="fw-semibold">
+                            Employee C
+                                                                                </td>
+                        <td>
+                                                            <span class="text-muted">—</span>
+                                                    </td>
+                        <td class="text-end">440.00</td>
+                        <td class="text-center">7</td>
+                        <td class="text-center">7</td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-center ">
+                            0
+                        </td>
+                        <td class="text-center text-danger">
+                            480
+                        </td>
+                        <td class="text-end fw-semibold">2,640.00</td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end ">
+                            0.00
+                        </td>
+                        <td class="text-end adj-cell">
+                            0.00
+                        </td>
+                        <td class="text-end fw-bold final-cell">
+                            2,640.00
+                        </td>
+                        <td class="text-center">
+                                                    </td>
+                    </tr>
+                                    </tbody>
+                                <tfoot class="table-dark fw-bold">
+                    <tr>
+                        <td colspan="2">TOTALS (3 employees)</td>
+                        <td></td>
+                        <td class="text-center">22</td>
+                        <td class="text-center">22</td>
+                        <td class="text-center">0</td>
+                        <td class="text-center">24</td>
+                        <td class="text-center">128</td>
+                        <td class="text-center">480</td>
+                        <td class="text-end">9,100.66</td>
+                        <td class="text-end text-success">0.00</td>
+                        <td class="text-end text-danger">0.00</td>
+                        <td class="text-end">0.00</td>
+                        <td class="text-end">9,100.66</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                            </table>
+        </div>
+</main>
+</body>
+</html>

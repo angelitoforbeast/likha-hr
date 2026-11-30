@@ -576,6 +576,54 @@ As the owner, I want a daily rate saved by HR or an admin to wait for my approva
 | S-013.14 | negative | Approving a rate leaves a payroll already computed exactly as it was; only a recompute uses the rate | `RateApprovalTest::test_s_013_14_payroll_is_not_recomputed` | Passed · 2026-11-13 · auto |
 | S-013.15 | negative | Given the existing suites, then they pass | full suite: 436 tests (412 at c2883a4); the one failure is the date-bound S-10.1, failing at c2883a4 too | Passed · 2026-11-13 · auto |
 
+## Slice 017 – Payroll starts at the first active date, and the payslip shows every minute it deducts
+
+Slice 017: 43 passed, 0 failed, 0 blocked, 0 skipped
+
+Tests live in `tests/Feature/Payslip/`, on the fixtures of Slice 002 plus a draft run for Nov 11–25, 2026, a shift 08:00–17:00 with lunch 14:00–15:00, and Employee A, whose active status, 440.00 rate, shift and employment status start on Nov 18. Each computed case is compared with a copy of the calculation at 66a7bd1 (`PayrollServiceBefore017`, tests only), and checks that the calculated values are the saved ones and that the payslip's lines add up to the stored deductions.
+
+### S-017.1 Payroll counts from the start date (P1)
+As HR, we want days before an employee's first active date left out of the payroll unless they were worked, so that a new hire's payslip is right and nobody loses pay for recorded work.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-017.1.1 | happy | The example (start Nov 18; one punch on Nov 16): 7 required, 7 worked, 0 absent; Late 12, UT 64, Missing punch 0; basic and final pay 3,010.33 as before; Nov 11–17 show "Before start" and Nov 16 also its punch and the warning | `StartDateTest::test_s_017_1_1_example` | Passed · 2026-11-30 · auto |
+| S-017.1.2 | edge | A start before the cutoff or on its first day changes nothing; on its last day, 1 required day; after the whole cutoff, no day, pay for days or absence, and the payslip and list say why; fixed allowances and deductions stay as today | `StartDateTest::test_s_017_1_2_*` (3 tests) | Passed · 2026-11-30 · auto |
+| S-017.1.3 | edge | No rows or the earliest inactive: no start date, and the same numbers as before; active, inactive, active: the first date; two rows on one date: the later-created one, as in `ScheduleResolver`; a row added later with an earlier date: that date | `StartDateTest::test_s_017_1_3_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.1.4 | negative | Two worked days before the start are paid and counted to the cent as before, rice included; the warning is on their rows, at the top and on the list | `StartDateTest::test_s_017_1_4_work_before_the_start` | Passed · 2026-11-30 · auto |
+| S-017.1.5 | edge | Before the start: a worked holiday, rest day or SIL day, approved overtime and night work pay as before; an unworked regular holiday (eligible, also on a rest day) and SIL on a day without payable minutes are not paid; a night belongs to the date it started on | `StartDateTest::test_s_017_1_5_*` (7 tests) | Passed · 2026-11-30 · auto |
+| S-017.1.6 | edge | One or several rates that start before, on or after the start, and a rate after the midpoint (spec 014), pay as before; a start date without a rate stays out of the payroll | `StartDateTest::test_s_017_1_6_rates` | Passed · 2026-11-30 · auto |
+| S-017.1.7 | edge | Rice and SSS are unchanged; the pay changes of leaving out an unpaid day before the start are pinned: a 7-hour shift −55.00, a 9-hour shift +55.00, 600 deducted minutes +110.00, one centavo of rounding either way | `StartDateTest::test_s_017_1_7_*` (2 tests) | Passed · 2026-11-30 · auto |
+
+### S-017.2 Every deducted minute is on the payslip under its own name (P1)
+As an employee and HR, we want late, undertime and missing-punch minutes each shown as what they are, so that the payslip explains exactly what was deducted.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-017.2.1 | happy | Early lunch, late return, late arrival, leaving early, all four, and a morning only: for each row and the totals, Late + UT equal the deducted minutes; the amounts do not change | `DeductedMinutesTest::test_s_017_2_1_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.2.2 | happy | Each combination of one to four punches with a lunch, without one and without a shift: "Missing punch" only when nothing is paid and a needed punch is missing, else the present label; the same pay, days worked and rice; a partly paid day is never a missing punch | `DeductedMinutesTest::test_s_017_2_2_*` (3 tests) | Passed · 2026-11-30 · auto |
+| S-017.2.3 | edge | Holiday, rest-day, half-SIL and overtime rows are stored, shown and paid as before; a whole SIL over a day of one punch pays as before, and its row carries the minutes the pay deducts | `DeductedMinutesTest::test_s_017_2_3_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.2.4 | edge | 17 stored shapes (no rows, missing keys, rows that do not add up, damaged rows, several rates and others): the payslip, list and print view open, the lines add up, incomplete rows keep the present lines, and the item is not changed | `DeductedMinutesTest::test_s_017_2_4_old_items` | Passed · 2026-11-30 · auto |
+| S-017.2.5 | edge | 1 to 480 minutes in 7 mixes at 440.00, 455.50 and both: the lines add up to the deductions and basic pay; only a late missing punch at one rate can need the combined line, which names every kind | `DeductedMinutesTest::test_s_017_2_5_*` (3 tests) | Passed · 2026-11-30 · auto |
+
+### S-017.3 The run, its files and the payslip agree (P1)
+As HR, we want the same numbers and warnings in every place, so that no file tells another story.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-017.3.1 | happy | The list, its totals, the print view (PDF) and the payslip agree; the CSV keeps its columns, with missing punch inside Early and said in Notes; a check is text with an icon; stored text is escaped | `RunAndFilesTest::test_s_017_3_1_*` (4 tests) | Passed · 2026-11-30 · auto |
+| S-017.3.2 | negative | A recompute of a draft keeps the manual adjustment and note; viewing, exporting, printing and comparing change no row of any table, draft or final; a final run is not recomputed | `RunAndFilesTest::test_s_017_3_2_*` (2 tests) | Passed · 2026-11-30 · auto |
+
+### S-017.4 payroll:compare shows what a recompute would change (P1)
+As the owner, I want to see what a recompute changes before anyone runs it, so that no pay changes unseen.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-017.4.1 | happy | An unchanged draft or final run has no differences; after one changed day, only that employee's changed fields and −27.50; a run from the old calculation lists the days that change and no pay change; employees on one side only, or stored twice, are listed and counted; the form of the stored JSON is no difference | `CompareCommandTest::test_s_017_4_1_*` (6 tests) | Passed · 2026-11-30 · auto |
+| S-017.4.2 | negative | Only SELECT queries, every table and the storage folder the same before and after, no outside call, no name, note, reason or punch time; a run that does not exist (also "abc", "2abc" and 0) stops with a clear message and code 1 | `CompareCommandTest::test_s_017_4_2_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.4.3 | happy | What it calculates is what a recompute saves, with an allowance and an adjustment; also checked in each computed case | `CompareCommandTest::test_s_017_4_3_*`, `PayslipTestCase::item()` | Passed · 2026-11-30 · auto |
+| S-017.5 | negative | Given the existing suites, then they pass | full suite: 504 tests (461 at 66a7bd1); the one failure is the date-bound S-10.1, failing at 66a7bd1 too | Passed · 2026-11-30 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -593,3 +641,5 @@ As the owner, I want a daily rate saved by HR or an admin to wait for my approva
 - [ ] S-012.1 After deploy, one real punch on the device shows on the Attendance Calendar within about a minute (production)
 - [ ] S-013.7 Rate Approvals on the CEO's account: the nav count, one card per request, Approve and Reject (staging)
 - [ ] S-013.1 After deploy, the three raises of 2026-11-12 are entered again: each "For Probi" rate ends the day before the raise (production)
+- [ ] S-017.4 After deploy and before anyone recomputes: run `payroll:compare` on the chosen draft and review every pay difference; then HR recomputes and reviews the pay (production)
+- [ ] S-017.1 After that recompute, the payslip and print layout of one employee with a warning and one with a missing punch, with the site's real styles (production)

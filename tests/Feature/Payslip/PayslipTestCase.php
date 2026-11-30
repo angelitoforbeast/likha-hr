@@ -325,7 +325,7 @@ abstract class PayslipTestCase extends ApprovalsTestCase
     protected function payslipRow(PayrollItem $item, string $date): string
     {
         $label = date('M d', strtotime($date));
-        $found = preg_match_all('/<tr[^>]*>\s*<td>' . $label . '<\/td>.*?<\/tr>/s', $this->payslipHtml($item), $m);
+        $found = preg_match_all('/<tr[^>]*>\s*<td[^>]*>' . $label . '<\/td>.*?<\/tr>/s', $this->payslipHtml($item), $m);
         $this->assertGreaterThan(0, $found, "no table row for {$date}");
 
         return $this->text($m[0][0]);

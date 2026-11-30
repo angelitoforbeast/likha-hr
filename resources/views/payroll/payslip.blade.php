@@ -331,7 +331,7 @@
                     }
                 @endphp
                 <tr class="{{ $rowClass }}" style="{{ $rowStyle }}">
-                    <td>{{ \Carbon\Carbon::parse($bd['date'])->format('M d') }}</td>
+                    <td style="white-space:nowrap;">{{ \Carbon\Carbon::parse($bd['date'])->format('M d') }}</td>
                     <td>
                         {!! $typeLabel !!}
                         @if(is_string($bd['warning'] ?? null))

@@ -31,6 +31,9 @@ abstract class PayslipTestCase extends ApprovalsTestCase
     protected const PUNCH_WARNING = 'Punches before start date (Nov 18). Check the start date or the missing punches.';
     protected const OVERTIME_WARNING = 'Approved overtime before start date (Nov 18). Check the start date.';
 
+    protected const SIL_WARNING = 'SIL before start date (Nov 18) is not paid. Check the start date.';
+    protected const HOLIDAY_WARNING = 'Holiday before start date (Nov 18) is not paid. Check the start date.';
+
     protected PayrollRun $nov;
     protected Shift $lateLunch;
     protected Employee $a;

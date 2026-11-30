@@ -265,11 +265,15 @@ class Employee extends Model
         $regularHolidayDates = [];
         $specialHolidayDates = [];
         $restDayDates = [];
+        $leftOutRegularHolidayDates = [];
 
         foreach ($period as $day) {
             $dateStr = $day->format('Y-m-d');
             $calendarDays++;
             if (isset($leaveOut[$dateStr])) {
+                if (Holiday::getHolidayForDate($dateStr)?->type === Holiday::TYPE_REGULAR && $this->isHolidayEligibleForDate($dateStr)) {
+                    $leftOutRegularHolidayDates[] = $dateStr;
+                }
                 continue;
             }
 
@@ -330,6 +334,7 @@ class Employee extends Model
             'regular_holiday_dates' => $regularHolidayDates,
             'special_holiday_dates' => $specialHolidayDates,
             'rest_day_dates' => $restDayDates,
+            'left_out_regular_holiday_dates' => $leftOutRegularHolidayDates,
         ];
     }
 

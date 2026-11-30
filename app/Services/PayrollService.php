@@ -49,6 +49,9 @@ class PayrollService
 
     /**
      * Compute payroll items for a payroll run: saves exactly what calculateRun() gives.
+     * Only for a draft, one compute at a time (see lockDraft).
+     *
+     * @throws PayrollRunRefused when the run is final or was deleted
      */
     public function computePayroll(PayrollRun $run): void
     {
@@ -58,6 +61,7 @@ class PayrollService
         }
 
         DB::transaction(function () use ($run) {
+            $run = $this->lockDraft($run);
             $items = $this->calculateRun($run);
 
             // Remove existing items for this run (recompute)
@@ -67,6 +71,30 @@ class PayrollService
                 PayrollItem::create($values);
             }
         });
+    }
+
+    /**
+     * Lock a run's row until the transaction ends, and return it as it is now. Recompute and
+     * finalize both start with this, so they never run together on one run.
+     *
+     * Call it as the first query of a transaction. MySQL (REPEATABLE READ) takes the snapshot
+     * of every plain read at the first plain read, and a locking read does not take it: what
+     * is read after the lock then includes all that was saved while waiting for it. A plain
+     * read before it would fix an older snapshot.
+     *
+     * @throws PayrollRunRefused when the run is final or was deleted
+     */
+    public function lockDraft(PayrollRun $run): PayrollRun
+    {
+        $locked = PayrollRun::whereKey($run->getKey())->lockForUpdate()->first();
+        if (!$locked) {
+            throw new PayrollRunRefused('This payroll run no longer exists. Nothing was changed.');
+        }
+        if ($locked->isFinal()) {
+            throw new PayrollRunRefused('This payroll run is already final. Nothing was changed.');
+        }
+
+        return $locked;
     }
 
     /**
@@ -168,8 +196,9 @@ class PayrollService
         $silDatesInPeriod = \App\Models\SilApplication::where('employee_id', $employee->id)
             ->whereBetween('sil_date', [$startStr, $endStr])
             ->get()
-            ->keyBy(fn ($s) => $s->sil_date->format('Y-m-d'))
-            ->diffKeys($beforeStart);
+            ->keyBy(fn ($s) => $s->sil_date->format('Y-m-d'));
+        $silLeftOut = $silDatesInPeriod->intersectByKeys($beforeStart);
+        $silDatesInPeriod = $silDatesInPeriod->diffKeys($beforeStart);
 
         // Build a set of dates that have attendance
         $attendanceDateSet = [];
@@ -260,9 +289,9 @@ class PayrollService
                     'ot_amount'  => $dayOtAmount,
                 ]);
                 if ($dayOtMinutes > 0) {
-                    $row['warning'] = "Approved overtime before start date ({$startText}). Check the start date.";
+                    $row['warnings'][] = "Approved overtime before start date ({$startText}). Check the start date.";
                 } elseif ($hasPunches) {
-                    $row['warning'] = "Punches before start date ({$startText}). Check the start date or the missing punches.";
+                    $row['warnings'][] = "Punches before start date ({$startText}). Check the start date or the missing punches.";
                 }
                 $dailyBreakdown[] = $row;
                 continue;
@@ -570,9 +599,19 @@ class PayrollService
         // Keep the breakdown chronological now that fill-in rows have been appended.
         usort($dailyBreakdown, fn ($a, $b) => strcmp($a['date'], $b['date']));
 
+        // Work before the start date, and pay the old rule gave on a date now left out: HR
+        // must see both. A holiday with attendance paid nothing without payable minutes.
+        $startText = $startDate === null ? '' : 'before start date (' . Carbon::parse($startDate)->format('M d') . ')';
+        $holidaysLeftOut = array_diff_key(array_flip($mandaysData['left_out_regular_holiday_dates']), $attendanceDateSet);
         foreach ($dailyBreakdown as $i => $row) {
             if (isset($workedBeforeStart[$row['date']])) {
-                $dailyBreakdown[$i]['warning'] = 'Worked before start date (' . Carbon::parse($startDate)->format('M d') . '). Check the start date.';
+                $dailyBreakdown[$i]['warnings'][] = "Worked {$startText}. Check the start date.";
+            }
+            if ($silLeftOut->has($row['date'])) {
+                $dailyBreakdown[$i]['warnings'][] = "SIL {$startText} is not paid. Check the start date.";
+            }
+            if (isset($holidaysLeftOut[$row['date']])) {
+                $dailyBreakdown[$i]['warnings'][] = "Holiday {$startText} is not paid. Check the start date.";
             }
         }
 

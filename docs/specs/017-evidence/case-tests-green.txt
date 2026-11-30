@@ -43,3 +43,65 @@ php vendor/bin/phpunit tests/Feature/Payslip --testdox, 2026-11-30:
  ok S-017.1.7 allowances by day worked: a day without pay before the start gave none and gives none
  ok S-017.1.7 pay changes of leaving out an unpaid day: a shift that is not 480 minutes, over-deducted minutes and one centavo of rounding
 OK (43 tests, 79027 assertions)
+
+php vendor/bin/phpunit tests/Feature/Payslip --testdox after amendment 017-1, 2026-11-30:
+ ok S-017.4.1 an unchanged run, draft or final, has no differences
+ ok S-017.4.1 one changed day shows only that employee, each changed field, and the right totals
+ ok S-017.4.1 a run computed by the old calculation shows the new start date, with no pay change in the example
+ ok S-017.4.4 an employee whose only change is the missing_punch mark is counted as a label change and not listed
+ ok S-017.4.5 its output and help say it cannot show what 017 changed on a run computed with 017
+ ok S-017.4.1 employees on one side only are listed, with whether they are active, and count in the totals
+ ok S-017.4.1 a second stored item of one employee is reported and counted, not hidden
+ ok S-017.4.1 the order of keys and the form of numbers in the stored JSON are not differences
+ ok S-017.4.2 it writes nothing anywhere, makes no outside call, and prints no name, note, reason or punch time
+ ok S-017.4.2 a run that does not exist stops with a clear message and a failure code
+ ok S-017.4.3 the values it compares are exactly the ones a recompute saves
+ ok S-017.2.1 early lunch, late return, late arrival, leaving early and all four: every deducted minute is shown
+ ok S-017.2.1 undertime that is neither late nor early (a missing lunch punch) is Undertime, not Tardiness
+ ok S-017.2.2 every combination of punches: Missing punch only when nothing is paid and a needed punch is missing
+ ok S-017.2.2 one punch after the start: its own line and label, the same pay, days worked and allowance
+ ok S-017.2.2 a day whose punches are all there but gives no payable minutes keeps its present label
+ ok S-017.2.3 holiday, rest day, SIL and overtime days show and pay as before, and none adds minutes the pay does not deduct
+ ok S-017.2.3 a whole SIL over a day without payable minutes pays as before, and its row carries the minutes the pay deducts
+ ok S-017.2.4 old items: the payslip opens, its lines add up, and only complete rows are split
+ ok S-017.2.5 the lines add up to the stored deductions and basic pay for 1 to 480 minutes, at each rate and at two rates
+ ok S-017.2.5 when one centavo of rounding allows no exact split, one combined line names every kind
+ ok S-017.2.5 two rates through the calculation: each line is the sum of its days at their own rates
+ ok S-017.3.1 the list, its totals, the print view, the CSV and the payslip agree
+ ok S-017.3.1 a check is written out with an icon on the list, on paper and in the CSV, not only coloured
+ ok S-017.3.1 the CSV of an item that cannot be split keeps its stored values; a combined line still gives the late amount
+ ok S-017.3.3 when the list splits the minutes and the CSV keeps the stored ones, its Notes say so after the note of HR
+ ok S-017.3.1 text from a stored item is escaped on every screen
+ ok S-017.3.2 a recompute of a draft keeps its manual adjustment and note
+ ok S-017.3.2 viewing, exporting, printing and comparing change nothing, in a draft or a final run
+ ok S-017.6.1 a recompute locks the run first, then reads everything, then deletes and saves
+ ok S-017.6.2 a recompute uses the run and the attendance as they are after it has the lock
+ ok S-017.6.3 a run that became final or was deleted while a recompute waited is not recomputed
+ ok S-017.6.3 the Recompute button says so when the run became final, or was deleted, after the page read it
+ ok S-017.6.4 an error in the middle of a recompute keeps every old item
+ ok S-017.6.5 finalizing locks the run first; a second click changes nothing, not even who locked the dates
+ ok S-017.6.5 an error while the dates are locked leaves the run a draft with no date locked
+ ok S-017.6.6 payroll:compare uses the same calculation without a lock or a transaction
+ ok S-017.1.1 the example: 7 required, 7 worked, 0 absent, late 12, UT 64, 3,010.33 as before
+ ok S-017.1.2 the start on the first day, the last day and before the cutoff
+ ok S-017.1.2 a start after the whole cutoff: no pay and no absence, and the payslip and the list say why
+ ok S-017.1.2 a start after the whole cutoff leaves allowances and deductions per cutoff as they are today
+ ok S-017.1.3 the start date of every history: none, inactive first, reactivated, two rows on one date, a row added later
+ ok S-017.1.3 without a start date the payroll is exactly the one of before
+ ok S-017.1.4 work before the start is paid and counted to the cent as before, and warns on its row, the top and the list
+ ok S-017.1.5 a regular holiday before the start: worked is paid as before, not worked is not paid to an eligible employee
+ ok S-017.1.5 a special holiday before the start pays as before, worked or not, eligible or not
+ ok S-017.1.5 a holiday before the start with punches and no payable minutes was unpaid and stays unpaid
+ ok S-017.1.5 a rest day before the start: worked or not it pays 0 as before; only an unworked regular holiday on it is lost
+ ok S-017.1.5 SIL before the start: none is paid on a day without work; on a worked day it pays as before
+ ok S-017.1.5 approved overtime before the start is paid as before, with or without payable minutes
+ ok S-017.1.5 night work: the date it started on decides, whichever side of the start it ends
+ ok S-017.1.6 several rates and rates that start before, on or after the start pay as before
+ ok S-017.1.7 allowances by day worked: a day without pay before the start gave none and gives none
+ ok S-017.1.7 pay changes of leaving out an unpaid day: a shift that is not 480 minutes, over-deducted minutes and one centavo of rounding
+ ok S-017.1.8 SIL and holiday pay left out by a late start date warn on the row, the payslip, the list, the print view and the CSV
+ ok S-017.1.8 no such warning when nothing was left out: special holidays, not eligible, worked, after the start, no start date
+ ok S-017.1.9 a gap between rates, or the old pay_rates table: the unpaid day was paid at one rate and deducted at another
+ ok S-017.1.9 rounding: 0.02 either way, 0.03 over three unpaid days, and 0.01 for each unpaid day with several rates
+ ok S-017.1.9 SIL with an unpaid punch loses the SIL pay and what the punch paid or cost on that shift
+OK (59 tests, 80123 assertions)

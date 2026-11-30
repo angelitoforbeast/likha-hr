@@ -52,7 +52,7 @@ final class PayrollMinutes
         $this->late = (int) $item->total_late_minutes;
         $this->undertime = (int) $item->total_early_minutes;
         $this->deducted = self::cents($item->late_deduction) + self::cents($item->early_deduction);
-        $this->warnings = array_values(array_unique(array_filter(array_column($rows, 'warning'), 'is_string')));
+        $this->warnings = array_values(array_unique(array_merge([], ...array_map(fn (array $row) => self::rowWarnings($row), $rows))));
         $this->startsAfterCutoff = $rows && array_unique(array_column($rows, 'type')) === ['before_start'];
 
         $this->splitMinutes($rows);
@@ -120,6 +120,12 @@ final class PayrollMinutes
         return ['late' => $late, 'undertime' => $early + $undertime, 'missing' => 0];
     }
 
+    /** @return string[] what HR must check about the date of one daily row */
+    public static function rowWarnings(array $row): array
+    {
+        return is_array($row['warnings'] ?? null) ? array_values(array_filter($row['warnings'], 'is_string')) : [];
+    }
+
     /** "1 day, 480 min" */
     public function missingText(): string
     {
@@ -154,13 +160,24 @@ final class PayrollMinutes
     {
         return implode(' | ', array_filter([
             (string) $this->item->notes,
+            $this->split && $this->lateAmount === null ? $this->csvNotSplit() : '',
             $this->missing > 0 && $this->lateAmount !== null ? "Early Min and Early Ded. include missing punch: {$this->missingText()}." : '',
             ...array_map(fn (string $warning) => "Needs check: {$warning}", $this->warnings),
             $this->startsAfterCutoff ? self::STARTS_AFTER_CUTOFF : '',
         ], fn (string $text) => $text !== ''));
     }
 
-    public const STARTS_AFTER_CUTOFF = 'The start date is after this cutoff, so no day is counted.';
+    public const STARTS_AFTER_CUTOFF = 'No regular workday is counted before the start date. '
+        . 'Fixed benefits, deductions, approved overtime and adjustments may still apply.';
+
+    /** Said in the CSV's Notes when the list splits the minutes and the CSV's columns cannot. */
+    private function csvNotSplit(): string
+    {
+        $missing = $this->missing > 0 ? ", Missing punch {$this->missingText()}" : '';
+
+        return 'Late and Early columns keep the stored values and are not split as on the payroll list '
+            . "(Late {$this->late} min, UT {$this->undertime} min{$missing}).";
+    }
 
     private function splitMinutes(array $rows): void
     {

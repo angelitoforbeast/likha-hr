@@ -8,6 +8,7 @@ use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Services\PayrollMinutes;
+use App\Services\PayrollRunRefused;
 use App\Services\PayrollService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -60,7 +61,11 @@ class PayrollController extends Controller
         ]);
 
         $service = new PayrollService();
-        $service->computePayroll($run);
+        try {
+            $service->computePayroll($run);
+        } catch (PayrollRunRefused $e) {
+            return $this->refused($run, $e);
+        }
 
         return redirect()->route('payroll.show', $run)
             ->with('success', 'Payroll run created and computed successfully.');
@@ -150,6 +155,19 @@ class PayrollController extends Controller
             return back()->with('error', 'This payroll run is already finalized.');
         }
 
+        try {
+            // Tried again when the database gives up on it (a deadlock on the date locks).
+            $lockedCount = \DB::transaction(fn () => $this->finalizeLocked((new PayrollService())->lockDraft($run)), 3);
+        } catch (PayrollRunRefused $e) {
+            return $this->refused($run, $e);
+        }
+
+        return back()->with('success', "Payroll run finalized. Attendance for {$lockedCount} date(s) auto-locked.");
+    }
+
+    /** Make a locked draft final and lock its dates, all or nothing. Returns how many dates. */
+    private function finalizeLocked(PayrollRun $run): int
+    {
         $run->update(['status' => 'final']);
 
         // Auto-lock every date in the payroll cutoff so attendance edits are frozen.
@@ -169,7 +187,15 @@ class PayrollController extends Controller
             $lockedCount++;
         }
 
-        return back()->with('success', "Payroll run finalized. Attendance for {$lockedCount} date(s) auto-locked.");
+        return $lockedCount;
+    }
+
+    /** Say why nothing was changed; a deleted run has no page to go back to. */
+    private function refused(PayrollRun $run, PayrollRunRefused $e)
+    {
+        $to = PayrollRun::whereKey($run->id)->exists() ? back() : redirect()->route('payroll.index');
+
+        return $to->with('error', $e->getMessage());
     }
 
     /**
@@ -335,7 +361,11 @@ class PayrollController extends Controller
             return back()->with('error', PayrollAdjustment::NOT_READY);
         }
 
-        (new \App\Services\PayrollService())->computePayroll($run);
+        try {
+            (new \App\Services\PayrollService())->computePayroll($run);
+        } catch (PayrollRunRefused $e) {
+            return $this->refused($run, $e);
+        }
 
         return back()->with('success', 'Payroll run recomputed. Master adjustments were re-applied to each item snapshot.');
     }

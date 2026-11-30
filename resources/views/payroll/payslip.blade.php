@@ -334,9 +334,9 @@
                     <td style="white-space:nowrap;">{{ \Carbon\Carbon::parse($bd['date'])->format('M d') }}</td>
                     <td>
                         {!! $typeLabel !!}
-                        @if(is_string($bd['warning'] ?? null))
-                        <div class="text-dark fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> {{ $bd['warning'] }}</div>
-                        @endif
+                        @foreach($minutes::rowWarnings($bd) as $warning)
+                        <div class="text-dark fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> {{ $warning }}</div>
+                        @endforeach
                     </td>
                     <td class="text-center">{{ $bd['time_in'] ?? '—' }}</td>
                     <td class="text-center">{{ $bd['lunch_out'] ?? '—' }}</td>

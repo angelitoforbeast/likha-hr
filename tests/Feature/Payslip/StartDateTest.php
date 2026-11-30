@@ -43,7 +43,7 @@ class StartDateTest extends PayslipTestCase
             $this->assertSame('before_start', $row['type']);
             $this->assertEquals([0, 0, 0, 0, 0], [$row['late'], $row['early'], $row['undertime'], $row['work_mins'], $row['amount']]);
             $this->assertStringContainsString('Before start', $this->payslipRow($new, "2026-11-{$day}"));
-            $this->assertSame($day === 16 ? self::PUNCH_WARNING : null, $row['warning'] ?? null);
+            $this->assertSame($day === 16 ? [self::PUNCH_WARNING] : null, $row['warnings'] ?? null);
         }
         $this->assertSame('10:27', $this->row($new, '2026-11-16')['time_in']);
         $row = $this->payslipRow($new, '2026-11-16');
@@ -99,7 +99,7 @@ class StartDateTest extends PayslipTestCase
         $this->assertSame(['before_start'], array_values(array_unique($this->types($new))));
         $this->assertCount(15, $new->daily_breakdown);
 
-        $text = 'The start date is after this cutoff, so no day is counted.';
+        $text = 'No regular workday is counted before the start date. Fixed benefits, deductions, approved overtime and adjustments may still apply.';
         $this->assertStringContainsString($text, $this->payslip($new));
         $list = $this->text($this->actingAs($this->c)->get("/payroll/{$this->nov->id}")->assertStatus(200)->getContent());
         $this->assertStringContainsString("Employee A {$text}", $list);
@@ -117,6 +117,17 @@ class StartDateTest extends PayslipTestCase
         [$old, $new] = $this->compare($this->a, 'start after it, fixed allowance 500 and SSS 200');
         $this->assertSame('300.00', $new->final_pay);
         $this->assertSamePay($old, $new);
+
+        // The message must not deny the 300.00 it stands beside.
+        $text = 'No regular workday is counted before the start date. Fixed benefits, deductions, approved overtime and adjustments may still apply.';
+        $list = $this->text($this->actingAs($this->c)->get("/payroll/{$this->nov->id}")->assertStatus(200)->getContent());
+        $print = $this->text($this->actingAs($this->c)->get("/payroll/{$this->nov->id}/export-pdf")->assertStatus(200)->getContent());
+        $csv = $this->actingAs($this->c)->get("/payroll/{$this->nov->id}/export-csv")->assertStatus(200)->streamedContent();
+        foreach (['payslip' => $this->payslip($new), 'list' => $list, 'print view' => $print, 'csv' => $csv] as $place => $page) {
+            $this->assertStringContainsString($text, $page, $place);
+            $this->assertStringContainsString('300.00', $page, $place);
+            $this->assertStringNotContainsString('no day is counted', $page, $place);
+        }
     }
 
     /* ── 1.3 ── */
@@ -193,12 +204,12 @@ class StartDateTest extends PayslipTestCase
 
         foreach (['2026-11-12', '2026-11-13'] as $date) {
             $row = $this->row($new, $date);
-            $this->assertSame(self::WORKED_WARNING, $row['warning']);
-            unset($row['warning']);
+            $this->assertSame([self::WORKED_WARNING], $row['warnings']);
+            unset($row['warnings']);
             $this->assertEquals($this->row($old, $date), $row, 'only the warning is added to the row');
             $this->assertStringContainsString(self::WORKED_WARNING, $this->payslipRow($new, $date));
         }
-        $this->assertArrayNotHasKey('warning', $this->row($new, '2026-11-18'));
+        $this->assertArrayNotHasKey('warnings', $this->row($new, '2026-11-18'));
 
         $page = $this->payslip($new);
         $this->assertLessThan(strpos($page, 'Daily Breakdown'), strpos($page, self::WORKED_WARNING), 'the warning is at the top too');
@@ -248,7 +259,7 @@ class StartDateTest extends PayslipTestCase
             $this->assertSamePay($old, $new);
             $this->assertSame($eligible ? '3582.33' : '3450.33', $new->final_pay);
             $this->assertSame('before_start', $this->types($new)['2026-11-12']);
-            $this->assertSame(self::WORKED_WARNING, $this->row($new, '2026-11-13')['warning']);
+            $this->assertSame([self::WORKED_WARNING], $this->row($new, '2026-11-13')['warnings']);
         }
     }
 
@@ -263,7 +274,7 @@ class StartDateTest extends PayslipTestCase
 
         [$old, $new] = $this->compare($this->a, 'regular holiday with one punch');
         $this->assertSamePay($old, $new);
-        $this->assertSame(self::PUNCH_WARNING, $this->row($new, '2026-11-12')['warning']);
+        $this->assertSame([self::PUNCH_WARNING], $this->row($new, '2026-11-12')['warnings'], 'it paid nothing before, so no holiday pay was left out');
         $this->assertSame([], $new->holiday_earnings_detail);
     }
 
@@ -281,7 +292,7 @@ class StartDateTest extends PayslipTestCase
         $this->assertSamePay($old, $new);
         $this->assertEquals([7, 7, 0], [$new->required_mandays, $new->days_worked, $new->absent_days]);
         $this->assertSame(['before_start', 'rest_day_worked'], [$this->types($new)['2026-11-12'], $this->types($new)['2026-11-13']]);
-        $this->assertSame(self::WORKED_WARNING, $this->row($new, '2026-11-13')['warning']);
+        $this->assertSame([self::WORKED_WARNING], $this->row($new, '2026-11-13')['warnings']);
 
         $this->holidayEligible($this->a, true);
         $this->holiday('2026-11-12', 'regular');
@@ -309,7 +320,7 @@ class StartDateTest extends PayslipTestCase
         $this->punchedDay($this->a, '2026-11-12', ['08:00:00']);
         [$old, $new] = $before('half SIL with one punch');
         $this->assertSame(['3230.33', '3010.33'], [$old->final_pay, $new->final_pay]);
-        $this->assertSame(self::PUNCH_WARNING, $this->row($new, '2026-11-12')['warning']);
+        $this->assertSame([self::PUNCH_WARNING, self::SIL_WARNING], $this->row($new, '2026-11-12')['warnings']);
 
         $this->silDays('2026-11-12', 1.0);
         [$old, $new] = $before('whole SIL with one punch');
@@ -322,7 +333,7 @@ class StartDateTest extends PayslipTestCase
         $this->assertSamePay($old, $new);
         // 3,010.33 and 440 less the hour short of 4
         $this->assertSame('3395.33', $new->final_pay);
-        $this->assertSame(['sil', self::WORKED_WARNING], [$this->types($new)['2026-11-13'], $this->row($new, '2026-11-13')['warning']]);
+        $this->assertSame(['sil', [self::WORKED_WARNING]], [$this->types($new)['2026-11-13'], $this->row($new, '2026-11-13')['warnings']]);
 
         $this->silDays('2026-11-13', 1.0);
         [$old, $new] = $before('whole SIL with 3 hours of work');
@@ -346,7 +357,7 @@ class StartDateTest extends PayslipTestCase
         $this->assertSamePay($old, $new);
         $this->assertSame('206.25', $new->ot_pay);
         $row = $this->row($new, '2026-11-16');
-        $this->assertEquals(['before_start', 60, 68.75, self::OVERTIME_WARNING], [$row['type'], $row['ot'], $row['ot_amount'], $row['warning']]);
+        $this->assertEquals(['before_start', 60, 68.75, [self::OVERTIME_WARNING]], [$row['type'], $row['ot'], $row['ot_amount'], $row['warnings']]);
         $this->assertStringContainsString('Nov 16: 1.00h × ₱440.00 × 1.25 +₱68.75', $this->payslip($new), 'the overtime list still adds up');
 
         // Overtime on a rest day is not paid, before the start either.
@@ -371,9 +382,9 @@ class StartDateTest extends PayslipTestCase
         [$old, $new] = $this->compare($this->a, 'a night before and a night after the start');
         $this->assertSamePay($old, $new);
         $this->assertSame('880.00', $new->base_pay);
-        $this->assertSame(self::WORKED_WARNING, $this->row($new, '2026-11-17')['warning']);
+        $this->assertSame([self::WORKED_WARNING], $this->row($new, '2026-11-17')['warnings']);
         $this->assertSame('01:11', $this->row($new, '2026-11-17')['time_out']);
-        $this->assertArrayNotHasKey('warning', $this->row($new, '2026-11-18'));
+        $this->assertArrayNotHasKey('warnings', $this->row($new, '2026-11-18'));
 
         // A shift that ends after midnight gives no payable minutes (a limit of the attendance
         // compute, which also never finds its lunch punches): before the start, a day to check.
@@ -389,7 +400,7 @@ class StartDateTest extends PayslipTestCase
 
         [$old, $new] = $this->compare($b, '22:00–06:00 shift, no payable minutes, both sides');
         $this->assertSame('before_start', $this->types($new)['2026-11-17']);
-        $this->assertSame(self::PUNCH_WARNING, $this->row($new, '2026-11-17')['warning']);
+        $this->assertSame([self::PUNCH_WARNING], $this->row($new, '2026-11-17')['warnings']);
         $this->assertTrue($this->row($new, '2026-11-18')['missing_punch'], 'its lunch punches are missing');
         $this->assertSame($old->final_pay, $new->final_pay);
     }
@@ -466,6 +477,204 @@ class StartDateTest extends PayslipTestCase
         $this->assertSame(['3188.50', '3188.50'], $this->changeOf('undertime 480 at 455.50', 455.50, $this->lateLunch, ['08:00', null, null, null], 0, 0));
         [$old, $new] = $this->changeOf('the same, with 72 undertime after the start', 455.50, $this->lateLunch, ['08:00', null, null, null], 0, 0, 72);
         $this->assertSame(1, abs((int) round(((float) $new - (float) $old) * 100)), 'one centavo, from half-centavo totals');
+    }
+
+    #[TestDox('S-017.1.8 SIL and holiday pay left out by a late start date warn on the row, the payslip, the list, the print view and the CSV')]
+    public function test_s_017_1_8_left_out_pay_warns(): void
+    {
+        // Employee A starts on Nov 18 too, and the same holidays would warn there as well.
+        DB::table('employees')->where('id', $this->a->id)->update(['status' => 'inactive']);
+        // Here for years, but the first active row was only entered for Nov 18. No punches before it.
+        $employee = $this->veteran('940', 'Employee L');
+        $this->holidayEligible($employee, true);
+        $this->activeFrom($employee, self::START);
+        $this->sil($employee, '2026-11-11');
+        $this->sil($employee, '2026-11-12', 0.5);
+        $this->holiday('2026-11-13', 'regular');
+        $this->restDay($employee, '2026-11-14');
+        $this->holiday('2026-11-14', 'regular');
+        $this->holiday('2026-11-15', 'regular');
+        $this->sil($employee, '2026-11-15', 0.5);
+        foreach (range(18, 24) as $day) {
+            $this->punchedDay($employee, "2026-11-{$day}", self::FULL_DAY);
+        }
+
+        [$old, $new] = $this->compare($employee, 'a late start date: SIL 1, ½, ½ and 3 regular holidays');
+        // 440 + 220 + 440 + 440 + (440 + 220)
+        $this->assertSame(['5280.00', '3080.00'], [$old->final_pay, $new->final_pay]);
+        $this->assertSame([
+            '2026-11-11' => [self::SIL_WARNING],
+            '2026-11-12' => [self::SIL_WARNING],
+            '2026-11-13' => [self::HOLIDAY_WARNING],
+            '2026-11-14' => [self::HOLIDAY_WARNING],
+            '2026-11-15' => [self::SIL_WARNING, self::HOLIDAY_WARNING],
+        ], collect($new->daily_breakdown)->filter(fn ($row) => isset($row['warnings']))->pluck('warnings', 'date')->all());
+
+        $both = $this->payslipRow($new, '2026-11-15');
+        $this->assertStringContainsString(self::SIL_WARNING, $both);
+        $this->assertStringContainsString(self::HOLIDAY_WARNING, $both);
+        $page = $this->payslip($new);
+        $top = substr($page, 0, strpos($page, 'Daily Breakdown'));
+        $list = $this->text($this->actingAs($this->c)->get("/payroll/{$this->nov->id}")->assertStatus(200)->getContent());
+        $print = $this->text($this->actingAs($this->c)->get("/payroll/{$this->nov->id}/export-pdf")->assertStatus(200)->getContent());
+        $csv = $this->actingAs($this->c)->get("/payroll/{$this->nov->id}/export-csv")->assertStatus(200)->streamedContent();
+        foreach ([self::SIL_WARNING, self::HOLIDAY_WARNING] as $warning) {
+            $this->assertSame(1, substr_count($top, $warning), 'once at the top');
+            foreach (['list' => $list, 'print view' => $print, 'csv' => $csv] as $place => $text) {
+                $this->assertSame(1, substr_count($text, "Needs check: {$warning}"), $place);
+            }
+        }
+
+        // SIL with an unpaid punch, whole and half: both checks.
+        foreach (['2026-11-11', '2026-11-12'] as $date) {
+            $this->punchedDay($employee, $date, ['08:00:00']);
+        }
+        $new = $this->item($employee);
+        foreach (['2026-11-11', '2026-11-12'] as $date) {
+            $this->assertSame([self::PUNCH_WARNING, self::SIL_WARNING], $this->row($new, $date)['warnings']);
+        }
+    }
+
+    #[TestDox('S-017.1.8 no such warning when nothing was left out: special holidays, not eligible, worked, after the start, no start date')]
+    public function test_s_017_1_8_no_false_warning(): void
+    {
+        $this->holiday('2026-11-12', 'special');
+        $this->holiday('2026-11-13', 'regular');
+        $this->holiday('2026-11-14', 'regular');
+        $this->holiday('2026-11-19', 'regular');
+
+        // Eligible: only the unworked regular holiday (Nov 14) was left out.
+        $eligible = $this->veteran('941', 'Employee M');
+        $this->holidayEligible($eligible, true);
+        $this->activeFrom($eligible, self::START);
+        $this->punchedDay($eligible, '2026-11-13', self::FULL_DAY);
+        $this->sil($eligible, '2026-11-16');
+        $this->punchedDay($eligible, '2026-11-16', self::FULL_DAY);
+        $this->sil($eligible, '2026-11-17', 0.5);
+        $this->punchedDay($eligible, '2026-11-17', ['08:00:00', '12:30:00']);
+        $this->sil($eligible, '2026-11-18');
+        $new = $this->item($eligible);
+        $this->assertSame([
+            '2026-11-13' => [self::WORKED_WARNING],
+            '2026-11-14' => [self::HOLIDAY_WARNING],
+            '2026-11-16' => [self::WORKED_WARNING],
+            '2026-11-17' => [self::WORKED_WARNING],
+        ], collect($new->daily_breakdown)->filter(fn ($row) => isset($row['warnings']))->pluck('warnings', 'date')->all());
+
+        $notEligible = $this->veteran('942', 'Employee N');
+        $this->holidayEligible($notEligible, false);
+        $this->activeFrom($notEligible, self::START);
+        [$old, $new] = $this->compare($notEligible, 'not eligible, unworked holidays');
+        $this->assertSamePay($old, $new);
+        $this->assertSame([], PayrollMinutes::of($new)->warnings);
+
+        $noStart = $this->veteran('943', 'Employee O');
+        $this->holidayEligible($noStart, true);
+        $this->sil($noStart, '2026-11-11');
+        [$old, $new] = $this->compare($noStart, 'no start date, SIL and unworked holidays');
+        $this->assertSamePay($old, $new);
+        $this->assertSame([], PayrollMinutes::of($new)->warnings);
+    }
+
+    #[TestDox('S-017.1.9 a gap between rates, or the old pay_rates table: the unpaid day was paid at one rate and deducted at another')]
+    public function test_s_017_1_9_two_rates_on_one_unpaid_day(): void
+    {
+        $gap = function (float $first, float $second, string $label) {
+            $employee = $this->unpaidDayEmployee(self::START);
+            $this->rate($employee, $first, '2026-01-01', '2026-11-10');
+            $this->rate($employee, $second, '2026-11-14');
+
+            return $this->changeWith($employee, '2026-11-16', [[0, 0]], $label);
+        };
+        $this->assertSame('-40.00', $gap(400, 440, '400 to Nov 10, 440 from Nov 14, one punch'));
+        $this->assertSame('40.00', $gap(440, 400, '440 to Nov 10, 400 from Nov 14, one punch'));
+
+        // No rate on the first day or the midpoint: the old table's rate is the item's rate.
+        $legacy = function (float $old, float $new, string $label) {
+            $employee = $this->unpaidDayEmployee('2026-11-22');
+            $this->insert('pay_rates', ['employee_id' => $employee->id, 'rate_type' => 'daily', 'amount' => $old, 'effective_from' => '2026-01-01']);
+            $this->rate($employee, $new, '2026-11-19');
+
+            return $this->changeWith($employee, '2026-11-20', [[0, 0]], $label, 22);
+        };
+        $this->assertSame('-40.00', $legacy(400, 440, 'pay_rates 400, rate 440 from Nov 19, one punch'));
+        $this->assertSame('40.00', $legacy(440, 400, 'pay_rates 440, rate 400 from Nov 19, one punch'));
+    }
+
+    #[TestDox('S-017.1.9 rounding: 0.02 either way, 0.03 over three unpaid days, and 0.01 for each unpaid day with several rates')]
+    public function test_s_017_1_9_rounding(): void
+    {
+        $change = function (float $rate, array $unpaid, array $after, string $label) {
+            $employee = $this->unpaidDayEmployee(self::START);
+            $this->rate($employee, $rate, '2026-01-01');
+
+            return $this->changeWith($employee, '2026-11-12', $unpaid, $label, 18, $after);
+        };
+        $this->assertSame('-0.02', $change(455.50, [[3, 1]], [2, 24, 43], 'rounding, -0.02'));
+        $this->assertSame(['3123.03', '3123.01'], $this->lastPay);
+        $this->assertSame('0.02', $change(455.50, [[95, 64]], [5, 5, 0], 'rounding, +0.02'));
+        $this->assertSame('0.03', $change(818.40, [[100, 68], [100, 68], [56, 68]], [117, 195, 71], 'rounding, three unpaid days'));
+        $this->assertSame(['5075.77', '5075.80'], $this->lastPay);
+
+        $employee = $this->unpaidDayEmployee(self::START);
+        $this->rate($employee, 455.50, '2026-01-01', '2026-11-20');
+        $this->rate($employee, 440.00, '2026-11-21');
+        $this->assertSame('0.06', $this->changeWith($employee, '2026-11-12', array_fill(0, 6, [72, 0]), 'rounding, several rates and six unpaid days'));
+    }
+
+    #[TestDox('S-017.1.9 SIL with an unpaid punch loses the SIL pay and what the punch paid or cost on that shift')]
+    public function test_s_017_1_9_sil_with_an_unpaid_punch(): void
+    {
+        $cases = [
+            // [required minutes, SIL days, change]
+            [420, 0.5, '-247.50'], [480, 0.5, '-220.00'], [540, 0.5, '-192.50'],
+            [420, 1.0, '-495.00'], [480, 1.0, '-440.00'], [540, 1.0, '-385.00'],
+        ];
+        foreach ($cases as [$required, $days, $expected]) {
+            $employee = $this->unpaidDayEmployee(self::START, $required);
+            $this->rate($employee, 440.00, '2026-01-01');
+            $this->sil($employee, '2026-11-16', $days);
+            $label = ($days < 1 ? 'half' : 'whole') . ' SIL, one punch, ' . ($required / 60) . '-hour shift';
+            $this->assertSame($expected, $this->changeWith($employee, '2026-11-16', [[0, 0]], $label), $label);
+        }
+    }
+
+    /** Old and new final pay of the last changeWith(). */
+    private array $lastPay = [];
+
+    /** An employee without a rate, on an 8-hour shift or one of $required minutes until the start. */
+    private function unpaidDayEmployee(string $start, int $required = 480): Employee
+    {
+        static $n = 1000;
+        $employee = $this->hire((string) $n++, 'Employee ' . $n, $start);
+        DB::table('employee_rates')->where('employee_id', $employee->id)->delete();
+        $shift = Shift::create([
+            'name' => "{$required} minutes", 'start_time' => '08:00:00', 'end_time' => '18:00:00',
+            'lunch_start' => '12:00:00', 'lunch_end' => '13:00:00', 'required_work_minutes' => $required,
+        ]);
+        $this->insert('employee_shift_assignments', ['employee_id' => $employee->id, 'shift_id' => $shift->id, 'effective_date' => '2026-01-01']);
+
+        return $employee;
+    }
+
+    /**
+     * New less old final pay, with unpaid days of [late, early] minutes from $from on, full days
+     * from $firstDay to Nov 24, and [late, early, undertime] minutes taken on the last of them.
+     */
+    private function changeWith(Employee $employee, string $from, array $unpaid, string $label, int $firstDay = 18, array $after = [0, 0, 0]): string
+    {
+        foreach ($unpaid as $i => [$late, $early]) {
+            $this->storedDay($employee, date('Y-m-d', strtotime("{$from} +{$i} days")), ['08:00', null, null, null], 0, $late, $early, $this->lateLunch);
+        }
+        foreach (range($firstDay, 24) as $day) {
+            [$late, $early, $undertime] = $day === 24 ? $after : [0, 0, 0];
+            $this->storedDay($employee, "2026-11-{$day}", ['08:00', '14:00', '15:00', '17:00'], 480 - $late - $early - $undertime, $late, $early, $this->lateLunch);
+        }
+        $this->restDay($employee, '2026-11-25');
+        [$old, $new] = $this->compare($employee, $label);
+        $this->lastPay = [$old->final_pay, $new->final_pay];
+
+        return number_format((float) $new->final_pay - (float) $old->final_pay, 2, '.', '');
     }
 
     /** @return array{0: string, 1: string} old and new final pay of 7 full days and one unpaid day before the start */

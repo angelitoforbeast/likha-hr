@@ -22,6 +22,11 @@ class ComparePayrollRun extends Command
 
     protected $description = 'Show what a recompute would change in a payroll run, draft or final (writes nothing)';
 
+    private const LIMIT = "On a run computed with 017, this compares the same rule with itself and can't show what 017 changed. "
+        . 'It can only show that on a draft computed before 017.';
+
+    protected $help = self::LIMIT;
+
     /** The codes of the daily rows: the only words of a row that are printed. */
     private const ROW_TYPES = [
         'regular', 'absent', 'holiday', 'holiday_not_worked', 'rest_day', 'rest_day_worked', 'sil', 'before_start',
@@ -46,21 +51,25 @@ class ComparePayrollRun extends Command
         $statuses = Employee::whereIn('id', $employeeIds)->pluck('status', 'id');
 
         $this->line("Payroll run {$run->id} ({$run->status}), {$run->cutoff_start->format('Y-m-d')} to {$run->cutoff_end->format('Y-m-d')}: stored -> calculated. Nothing is written.");
+        $this->line(self::LIMIT);
 
         $payChanges = 0;
         $totalCents = 0;
+        $labelOnly = 0;
         foreach ($employeeIds as $employeeId) {
             $items = $stored->get($employeeId, collect());
             $old = $items->first();
             $new = $calculated->get($employeeId);
 
             if ($old && $new) {
-                $changes = $this->changes($old, $new);
+                [$changes, $labels] = $this->changes($old, $new);
                 if ($changes) {
                     $this->line("Employee {$employeeId}");
-                    foreach ($changes as $change) {
+                    foreach ([...$changes, ...$labels] as $change) {
                         $this->line("  {$change}");
                     }
+                } elseif ($labels) {
+                    $labelOnly++;
                 }
             } else {
                 $side = $old ? 'only in the stored run' : 'only in the calculation';
@@ -78,19 +87,26 @@ class ComparePayrollRun extends Command
 
         $this->line('Employees on one side only are counted, with 0.00 on the other side.');
         $this->line(sprintf(
-            'Compared: %d. Different final pay: %d. Total pay difference (calculated - stored): %s',
+            'Compared: %d. Different final pay: %d. Total pay difference (calculated - stored): %s. Label changes only: %d',
             $employeeIds->count(),
             $payChanges,
-            number_format($totalCents / 100, 2, '.', '')
+            number_format($totalCents / 100, 2, '.', ''),
+            $labelOnly
         ));
 
         return self::SUCCESS;
     }
 
-    /** @return string[] "field: old -> new" for each value that differs */
+    /**
+     * "field: old -> new" for each value that differs, and apart from them the missing_punch
+     * marks the old row does not have: they name a day and change no number.
+     *
+     * @return array{0: string[], 1: string[]}
+     */
     private function changes(PayrollItem $old, PayrollItem $new): array
     {
         $changes = [];
+        $labels = [];
         foreach (array_diff($new->getFillable(), ['payroll_run_id', 'employee_id'], self::LISTS) as $field) {
             if ($old->{$field} !== $new->{$field}) {
                 $changes[] = "{$field}: " . ($field === 'notes'
@@ -111,11 +127,16 @@ class ComparePayrollRun extends Command
                     continue;
                 }
                 [$shownFrom, $shownTo] = [$this->shown($key, $from), $this->shown($key, $to)];
-                $changes[] = "{$field} {$key}: " . ($shownFrom === null || $shownTo === null ? '(changed, not shown)' : "{$shownFrom} -> {$shownTo}");
+                $change = "{$field} {$key}: " . ($shownFrom === null || $shownTo === null ? '(changed, not shown)' : "{$shownFrom} -> {$shownTo}");
+                if (str_ends_with($key, ' missing_punch') && !array_key_exists($key, $before)) {
+                    $labels[] = $change;
+                } else {
+                    $changes[] = $change;
+                }
             }
         }
 
-        return $changes;
+        return [$changes, $labels];
     }
 
     /** The values of a stored list as "date key" (or "number key") => value, in any order of keys. */

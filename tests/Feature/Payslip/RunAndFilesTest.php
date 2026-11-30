@@ -129,14 +129,38 @@ class RunAndFilesTest extends PayslipTestCase
         $this->assertSame(['12', '480', '11.39', '455.49'], [$row[6], $row[7], $row[9], $row[10]], 'the two amounts still add up to 466.88');
     }
 
+    #[TestDox('S-017.3.3 when the list splits the minutes and the CSV keeps the stored ones, its Notes say so after the note of HR')]
+    public function test_s_017_3_3_csv_says_it_is_not_split(): void
+    {
+        $item = $this->item($this->a);
+        $note = 'Late and Early columns keep the stored values and are not split as on the payroll list (Late 22 min, UT 184 min, Missing punch 1 day, 480 min).';
+        $row = fn () => collect($this->csv())->firstWhere(0, 'Employee A');
+        $this->assertStringNotContainsString('not split', $row()[17]);
+
+        // Deductions that no known rounding gives: the minutes can be split, the amounts cannot.
+        DB::table('payroll_items')->where('id', $item->id)->update([
+            'late_deduction' => (float) $item->late_deduction + 1.34, 'notes' => 'A note of HR',
+        ]);
+        $this->assertStringContainsString(' 22 184 480 ', $this->text($this->list()));
+        $line = $row();
+        $this->assertCount(18, $line);
+        $this->assertSame([(string) $item->total_late_minutes, (string) $item->total_early_minutes], [$line[6], $line[7]]);
+        $this->assertStringStartsWith("A note of HR | {$note}", $line[17]);
+        $this->assertStringNotContainsString('include missing punch', $line[17], 'Early does not hold it here');
+
+        // An item the list does not split either has nothing to explain.
+        DB::table('payroll_items')->where('id', $item->id)->update(['daily_breakdown' => null]);
+        $this->assertSame('A note of HR', $row()[17]);
+    }
+
     #[TestDox('S-017.3.1 text from a stored item is escaped on every screen')]
     public function test_s_017_3_1_text_is_escaped(): void
     {
         $item = $this->item($this->a);
         $rows = $item->daily_breakdown;
         foreach ($rows as &$row) {
-            if (isset($row['warning'])) {
-                $row['warning'] = '<b>bold</b>';
+            if (isset($row['warnings'])) {
+                $row['warnings'] = ['<b>bold</b>'];
             }
         }
         DB::table('payroll_items')->where('id', $item->id)->update(['daily_breakdown' => json_encode($rows)]);

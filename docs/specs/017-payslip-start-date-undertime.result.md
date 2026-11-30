@@ -32,6 +32,26 @@ Code: b659e95 and e49a55a. The commit after e49a55a contains only this result an
 - **Command:** `payroll:compare {run}`.
 - No migration, route, permission, setting or package.
 
+### Combined with 010 (code: 8dd4ac8, on d872bfb0)
+
+Spec 010 is released first, at d872bfb0. The eight 017 commits, 66a7bd1..1f4f989, were cherry-picked onto it in order, followed by one combined commit, 8dd4ac8. **The commits named elsewhere in this result are the originals. On this branch, the code commits are 76b8744, 09e145e, 74a14e6 and 8dd4ac8.** No migration was added.
+
+**Conflicts:** only in b659e95, and both behaviours were kept.
+- **Run page:** 010's readiness, edit button, lines and name suggestions, plus 017's minutes.
+- **CSV, start and end of each row:** 010's line columns, `csvText()` and empty escape character; 017's Late and Early values; and `csvText()` around the whole of 017's note.
+- **`computePayroll()`:** 010's `ready()` check comes first, outside the transaction. Then 017's transaction starts, with `lockDraft()` as its first query.
+
+The merged payroll methods and both views' adjustment and minutes parts were read. Against c67a13d, `PayrollService` differs only by 010's readiness check, lookup, sum, note and `adjustment_lines` value. `PayrollAdjustment`, `PayrollItem` and `saveAdjustment()` are the same as in d872bfb0.
+
+- **Locks:** create, recompute and finalize use `lockDraft()`. Create and recompute keep 010's readiness check; finalize has none, as in 010. `saveAdjustment()` keeps 010's own lock on the run as its first query, then locks the item, then its lines. `lockDraft()` isn't used there because its exception would replace 010's 403 and 404 answers. A save that waited for a recompute gets a 404 and writes nothing. A save after finalize gets a 403 and changes nothing.
+- **`payroll:compare`:** lines are compared by name, centavos, note and order, however their JSON is written. Null and an empty list are the same. A difference only in names is a label change, if the adjustment and final pay are the same. A difference only in order is a real one. Line names and notes are never printed. Items filled in by 010's migration match a fresh calculation. Before that migration, the command stops with a message and writes nothing.
+- **Pay:** `CombinedPayTest` uses 800 made-up employees (4 seeds of 200) with 8 kinds of adjustments: none, one and several lines, rows without a name, note-only rows, mixes, and lines that add up to 0.
+  - **017 alone (a copy of c67a13d):** every pay amount is the same when the adjustment total is the same.
+  - **010 alone (a copy of d872bfb0):** adjustments, lines, notes and overtime are the same. The changes listed under Pay changes explain every other difference to within 3 centavos. Employees whose basic pay is cut off at 0 (fewer than 10 per seed) are left out of that check only.
+  - The earlier fuzz script, unchanged, gives the same four pay hashes as 017 alone.
+  - Example 1.1 pays **3,010.33**, and **3,090.33** with +100 and −20. A payslip with late, undertime and missing-punch lines, overtime, rice, SSS, +100 and −20 adds up line by line to its net pay.
+- **Tests:** Payslip 76, Adjustments 18, HalfSil 22, Rates 27 and Overnight 35 all pass. **Full suite on 8dd4ac8, run once:** Tests: 555, Assertions: 115504, Failures: 1. The one failure is the date-bound `test_s_10_1_nav_count_and_list`, with the same pattern at line 160. Before `payroll:compare` was changed, only its five tests for this part failed. The copy of the old calculation is now made from d872bfb0, and the old save form in the tests uses lines.
+
 ### Amendment 017-1 (code: c67a13d)
 
 **Full suite on c67a13d:** 520 tests, 84,399 assertions, 1 failure: the same date-bound `test_s_10_1_nav_count_and_list` as at 66a7bd1 (461 tests), with the same pattern at line 160. **New tests:** all 59 in `tests/Feature/Payslip` pass (80,123 assertions), and the changed PHP files pass `php -l`. Before any of its code, 27 tests failed (20 failures and 7 errors), including the existing ones that expect the new warnings list, message or last line. Item 3's tests passed at once, because the calculation doesn't change. Example 1.1 still pays **3,010.33**. The numbers elsewhere under Evidence are from e49a55a, except for the before-and-after table and the pay changes.
@@ -55,7 +75,7 @@ Code: b659e95 and e49a55a. The commit after e49a55a contains only this result an
 | Path that changes a run or its items | Shares the lock? |
 |---|---|
 | Create and compute, Recompute, Finalize | Yes |
-| Save adjustment | **No, not worse.** As before, a recompute already running can miss a new adjustment: its master record is saved, but the new item only gets it at the next recompute. A save that checked the run just before finalize can also still change the item. Each change has the same end result as at 66a7bd1. **When combining with the separate adjustments (010), consider locking here with `lockDraft()`** |
+| Save adjustment (010) | **Yes, with 010's own lock on the same row.** It locks the run, then the item, then its lines. After a recompute, the old item isn't found, so it writes nothing. After finalize, it changes nothing. This replaces the old adjustment save that amendment 017-1 listed here |
 | Delete run | **No, not worse.** Deleting the run's row waits for the lock, then the database deletes the items. A recompute that comes later says the run no longer exists. A final run can still be deleted, as today, and its dates stay locked |
 | Database cascades (deleting an employee, or the user who created the run) | No. They work as before |
 | `payroll:compare`, screens and exports | They change nothing and take no lock |
@@ -390,9 +410,9 @@ Update the stories, preview and result. Run your tests and then the full suite, 
 - **Stored data:** release changes no stored item. Final runs can't be recomputed, so their stored pay and numbers stay the same.
 - **What Recompute changes in existing drafts:** required, worked and absent days, the absence deduction, minutes and rows before each start date, plus the pay changes listed above. As today, it also picks up changes since the draft in attendance, rates, SIL, holidays, benefits, adjustments and who is active. `payroll:compare` shows all of these together and can't tell you which change caused a difference.
 - **Check the start dates.** The March 31 migration gave each existing employee a status row from the day they were added to the app, which may not be their hire date. It only matters for cutoffs that include or come before that date. **A first active row dated too late removes unworked regular-holiday and SIL pay before it.** Each of those dates now has a warning. For a draft computed before 017, the compare output also shows the change.
-- **Merging with 010:** 010 goes live first. Both change PayrollController, PayrollService, and the payslip and show views, so test the combined code before release. Keep `lockDraft()` as each transaction's first query.
-- **Release steps, in order:**
-  1. **Before the push,** the deployer makes a protected copy of the items of draft runs 153–157, with their daily rows, on the server. It's readable only by root and **never leaves the server**. Set `APP` to the app folder from the saved deploy procedure, then run this exact command. If it works, it prints only the row count, file size and checksum. If it fails, it removes its file and prints `Copy failed and was removed. Do not push.`
+- **Combined with 010:** this branch already has both specs. Keep 010's `ready()` check before the transaction and the run's lock as each transaction's first query. Never call `computePayroll()` inside another transaction.
+- **Release steps, in order.** **First, finish 010's release:** push d872bfb0, run its migration, and pass its checks (010's result, "Release", steps 1 to 7). Don't push 017 before that. Without the migration, the combined code refuses to compute, as 010 does, but Finalize and Delete still work. 017 has no migration. Then:
+  1. **After 010's migration and before 017's push,** the deployer makes a protected copy of the items of draft runs 153–157, with their daily rows, on the server. It's readable only by root and **never leaves the server**. Set `APP` to the app folder from the saved deploy procedure, then run this exact command. If it works, it prints only the row count, file size and checksum. If it fails, it removes its file and prints `Copy failed and was removed. Do not push.`
 
 ```bash
 sudo APP="${APP:?set APP to the app folder in the saved deploy procedure}" bash -s <<'ROOT'
@@ -421,11 +441,16 @@ ROOT
 ```
 
      The checks in the command include `gzip -t`. Write down the line it prints. It only reads the database: the app's own connection starts a read-only transaction. The app's user runs PHP, so no password is handled or printed, and no app file becomes owned by root. This text was tested on a made-up SQLite database, replacing only what needs a Linux root user (`sudo`, the owner, `runuser` and the folder). It copied only the runs listed, and both failures tested removed the file. It hasn't been run with MySQL, real root permissions or on the server.
-  2. Push or deploy only after approval.
+  2. Push the approved combined commit. This deploys 017. Don't run any migration.
   3. **After the release, nobody creates, recomputes or finalizes a run** until step 5's review is done.
-  4. Run `php artisan payroll:compare <run id>` on the chosen draft, which was **computed before 017**. It's read-only. On a run computed with 017, it can't show what 017 changed.
+  4. Run `php artisan payroll:compare <run id>` on the chosen draft, which was **computed before 017** (by 010's code or earlier). It's read-only. On a run computed with 017, it can't show what 017 changed.
   5. Review every difference, especially final pay, warnings and employees on only one side.
   6. HR corrects any wrong start dates or punches. Run the compare again and review it.
   7. HR has the draft recomputed (only the CEO account can), then reviews the pay and warnings before finalizing.
-- **Reverting:** revert c67a13d, e49a55a and b659e95. This also removes the locks. There's no migration to undo, but the deploy still needs approval. Items saved with the new code keep their numbers and new rows, and the old page shows a `before_start` row as `Regular` with the daily rate and 0.00. Recompute drafts after a revert, and review the pay first. Runs finalized in between keep their pay but show that label.
+- **Reverting only 017's code, back to 010:** this is safe **without rolling back 010's migration**. Don't roll it back: 010 needs those tables.
+  - Revert every commit after d872bfb0, newest first: `git revert --no-edit d872bfb0..<released commit>`. The files are then the same as d872bfb0. Reverting only the four code commits can conflict with the docs commits in `qa/stories.md` (not tried). Pushing the revert deploys it, so it needs approval.
+  - **Checked on SQLite:** 010's own payslip and print pages opened an item saved by the combined code, showed its net pay (3,090.33, with +100 and −20) and didn't change it. 010's own calculation then recomputed it on the same tables: the lines and the +80.00 stayed, and the 440.00 of holiday pay before the start came back (3,530.33). The app code's changes since d872bfb0 also reverse cleanly.
+  - Saved pay, adjustments and lines stay the same. On 010's payslip, a saved `before_start` row shows as `Regular` with the daily rate and 0.00, a warning isn't shown, and missing-punch minutes go back under the old names. Finalized runs keep those rows.
+  - **Recomputing a draft after the revert uses 010's rules again.** Holiday and SIL pay before the start date comes back, and so do the other listed changes. Nobody should create, recompute or finalize until that is decided and the pay reviewed. `payroll:compare` and 017's locks are gone too.
+  - **To undo 010 as well,** revert 017 first, then follow 010's rollback (tables first, then its code). The combined code also refuses to compute or save adjustments once the migration is rolled back. **Never run code from before 010 on 010's tables.**
 - **Not verified:** real data, MySQL and a real `payroll:compare` run. Tests use SQLite, and one imitates how MySQL stores JSON. Also not checked: the real Bootstrap styles, printing on paper (the warning makes the Type column wider), narrow screens, and speed on a large run. The calculation adds one query per employee, plus one for each unpaid day with both a time in and a time out. I also haven't checked whether real start dates are right.

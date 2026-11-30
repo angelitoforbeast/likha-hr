@@ -578,7 +578,7 @@ As the owner, I want a daily rate saved by HR or an admin to wait for my approva
 
 ## Slice 017 – Payroll starts at the first active date, and the payslip shows every minute it deducts
 
-Slice 017: 59 passed, 0 failed, 0 blocked, 0 skipped
+Slice 017: 76 passed, 0 failed, 0 blocked, 0 skipped
 
 Tests live in `tests/Feature/Payslip/`, on the fixtures of Slice 002 plus a draft run for Nov 11–25, 2026, a shift 08:00–17:00 with lunch 14:00–15:00, and Employee A, whose active status, 440.00 rate, shift and employment status start on Nov 18. Each computed case is compared with a copy of the calculation at 66a7bd1 (`PayrollServiceBefore017`, tests only), and checks that the calculated values are the saved ones and that the payslip's lines add up to the stored deductions.
 
@@ -628,7 +628,12 @@ As the owner, I want to see what a recompute changes before anyone runs it, so t
 | S-017.4.4 | edge | An employee with only the new missing_punch mark is not listed and counts as "Label changes only"; real changes and warnings are listed | `CompareCommandTest::test_s_017_4_4_*` | Passed · 2026-11-30 · auto |
 | S-017.4.5 | negative | The output and help say it cannot show what 017 changed on a run computed with 017 | `CompareCommandTest::test_s_017_4_5_*` | Passed · 2026-11-30 · auto |
 | S-017.6 | negative | Recompute and finalize lock the run first and use what they read after; a final or deleted run is refused with a message; a second finalize click changes nothing; an error rolls everything back; compare takes no lock (one session waiting for another needs MySQL) | `RunLockTest` (8 tests) | Passed · 2026-11-30 · auto |
-| S-017.5 | negative | Given the existing suites, then they pass | full suite: 520 tests (461 at 66a7bd1); the one failure is the date-bound S-10.1, failing at 66a7bd1 too | Passed · 2026-11-30 · auto |
+| S-017.7.1 | happy | With 010: late, undertime, missing punch, overtime, rice, SSS, +100 and −20 add up line by line to the payslip's net pay | `RunAndFilesTest::test_s_017_7_1_*` | Passed · 2026-11-30 · auto |
+| S-017.7.2–7.4 | happy | The CSV has the line columns, 017's values and one guarded note; the run page shows both, and before 010's migration it says so; the example with +100 and −20 pays 3,090.33 | `RunAndFilesTest::test_s_017_7_2_*`, `7_3_*`, `StartDateTest::test_s_017_7_4_*` | Passed · 2026-11-30 · auto |
+| S-017.7.5–7.6 | negative | A save locks the run, the item and its lines, in that order; after a recompute it gets 404 and after finalize 403, and writes nothing; before the migration nothing is computed, locked or deleted | `RunLockTest::test_s_017_7_5_*` (3 tests), `7_6_*` | Passed · 2026-11-30 · auto |
+| S-017.7.7–7.10 | edge | `payroll:compare` compares lines by meaning; names alone are a label change; amounts, notes, count and order are real; no name is printed; migrated items have no difference; before the migration it stops | `CompareCommandTest::test_s_017_7_7_*` to `7_10_*` (5 tests) | Passed · 2026-11-30 · auto |
+| S-017.8.1 | negative | 800 made-up employees with every kind of adjustment: the pay of 017 alone when the total is the same, and only the listed changes against 010 alone | `CombinedPayTest::test_s_017_8_1_combined_pay` (4 seeds) | Passed · 2026-11-30 · auto |
+| S-017.5 | negative | Given the existing suites, then they pass | full suite with 010: 555 tests (479 for 010 alone); the one failure is the date-bound S-10.1, failing at 66a7bd1 too | Passed · 2026-11-30 · auto |
 
 ## Owner checks
 

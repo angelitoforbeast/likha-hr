@@ -109,3 +109,11 @@ Amendment 017-1, 2026-11-30: its tests with no product code changed since b58c2c
  ok S-017.1.9 rounding: 0.02 either way, 0.03 over three unpaid days, and 0.01 for each unpaid day with several rates
  ok S-017.1.9 SIL with an unpaid punch loses the SIL pay and what the punch paid or cost on that shift
 Tests: 59, Assertions: 79444, Errors: 7, Failures: 20.
+
+010 and 017 together, 2026-11-30: the tests for both, before payroll:compare was changed. x = failed:
+ x  S-017.7.7 lines are compared by meaning: key order, 100 or 100.0 or "100.00", and null or an empty list are no difference
+ x  S-017.7.8 other names alone, with the same total and pay, are a label change; names and notes are never printed
+ x  S-017.7.8 another amount, note, number of lines or order of the lines is a real difference, also with the same total
+ x  S-017.7.10 before the 010 migration the command stops with a clear message and writes nothing
+ x  S-017.4.3 the values it compares are exactly the ones a recompute saves
+Tests: 76, Assertions: 110709, Errors: 4, Failures: 1.

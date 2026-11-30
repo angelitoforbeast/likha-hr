@@ -6,6 +6,7 @@ use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * One named, signed adjustment line of an employee for a cutoff (e.g. "House rent" -1000.00,
@@ -18,7 +19,8 @@ use Illuminate\Support\Collection;
  * payroll_items.adjustments) at compute / recompute / save time, so a finalized run never
  * changes silently when the lines are edited later.
  *
- * A row with a null name is an old zero-amount row that only carried a note: it is not a line.
+ * Every row with an amount is a line and is paid, also one without a name (the code before
+ * lines existed wrote such rows): it is named from its note. A zero row only carries a note.
  * `notes` is the note of an adjustment entered before lines existed; new lines have none.
  */
 class PayrollAdjustment extends Model
@@ -28,6 +30,7 @@ class PayrollAdjustment extends Model
     public const MAX_NAME = 60;
     public const MAX_AMOUNT_CENTS = 100000000; // ₱1,000,000.00 per line
     public const MAX_LINES = 50;
+    public const NOT_READY = 'Payroll is being updated. Adjustments cannot be saved and payroll cannot be computed until the update is finished. Nothing was changed. Please try again later.';
 
     protected $fillable = [
         'employee_id',
@@ -49,6 +52,26 @@ class PayrollAdjustment extends Model
         return $this->belongsTo(Employee::class);
     }
 
+    /**
+     * Whether the database can hold lines. The migration adds payroll_items.adjustment_lines
+     * only after everything else the lines need, and its down() drops it first, so this one
+     * column says it all. Until then the payroll pages only show data.
+     */
+    public static function ready(): bool
+    {
+        return Schema::hasColumn('payroll_items', 'adjustment_lines');
+    }
+
+    public function isLine(): bool
+    {
+        return self::toCents($this->amount) !== 0;
+    }
+
+    public function lineName(): string
+    {
+        return $this->name ?? self::nameFromNote($this->notes);
+    }
+
     /** Every row of an (employee, cutoff) pair, lines and old note-only rows, in entry order. */
     public static function rowsFor(int $employeeId, string $cutoffStart, string $cutoffEnd): Collection
     {
@@ -62,7 +85,7 @@ class PayrollAdjustment extends Model
     /** The lines of every employee for a cutoff, grouped by employee id, for the run page. */
     public static function linesForCutoff(string $cutoffStart, string $cutoffEnd): Collection
     {
-        return static::whereNotNull('name')
+        return static::where('amount', '!=', 0)
             ->whereDate('cutoff_start', $cutoffStart)
             ->whereDate('cutoff_end', $cutoffEnd)
             ->orderBy('id')
@@ -88,10 +111,10 @@ class PayrollAdjustment extends Model
      */
     public static function snapshot(Collection $rows): ?array
     {
-        $lines = $rows->filter(fn ($row) => $row->name !== null && self::toCents($row->amount) !== 0)
+        $lines = $rows->filter->isLine()
             ->map(function ($row) {
-                $line = ['name' => $row->name, 'amount' => self::centsToFloat(self::toCents($row->amount))];
-                if (self::noteDiffers($row->notes, $row->name)) {
+                $line = ['name' => $row->lineName(), 'amount' => self::centsToFloat(self::toCents($row->amount))];
+                if (self::noteDiffers($row->notes, $line['name'])) {
                     $line['note'] = $row->notes;
                 }
 
@@ -125,22 +148,26 @@ class PayrollAdjustment extends Model
     /** The lines as the edit modal needs them: id, name and the amount with two decimals. */
     public static function forModal(Collection $rows): array
     {
-        return $rows->filter(fn ($row) => $row->name !== null)
+        return $rows->filter->isLine()
             ->map(fn ($row) => [
                 'id'     => $row->id,
-                'name'   => $row->name,
+                'name'   => $row->lineName(),
                 'amount' => number_format(self::toCents($row->amount) / 100, 2, '.', ''),
             ])
             ->values()
             ->all();
     }
 
-    /** A line name from an old note: whitespace collapsed, first 60 characters, or "Adjustment". */
+    /**
+     * A line name from an old note, or "Adjustment": no invisible characters, whitespace
+     * collapsed, first 60 characters. It always passes the checks of a typed name.
+     */
     public static function nameFromNote(?string $note): string
     {
-        $name = trim(preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', (string) $note) ?? '');
+        $name = preg_replace(['/\p{Cf}+/u', '/[\p{Cc}\p{Z}\s]+/u'], ['', ' '], (string) $note) ?? '';
+        $name = rtrim(mb_substr(trim($name), 0, self::MAX_NAME));
 
-        return $name === '' ? 'Adjustment' : mb_substr($name, 0, self::MAX_NAME);
+        return $name === '' ? 'Adjustment' : $name;
     }
 
     public static function noteDiffers(?string $note, string $name): bool

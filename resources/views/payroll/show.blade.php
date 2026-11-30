@@ -4,6 +4,9 @@
 @section('page-title', 'Payroll Run #' . $run->id)
 
 @section('content')
+@if(!$adjustmentsReady)
+<div class="alert alert-warning py-2"><i class="bi bi-tools"></i> {{ \App\Models\PayrollAdjustment::NOT_READY }}</div>
+@endif
 @if(($pendingRequests ?? 0) > 0)
 <div class="alert alert-warning py-2" id="pendingRequestsWarning">
     <i class="bi bi-hourglass-split"></i>
@@ -149,7 +152,7 @@
                             <a href="{{ route('payroll.payslip', [$run, $item]) }}" class="btn btn-sm btn-outline-info" title="View Payslip">
                                 <i class="bi bi-receipt"></i>
                             </a>
-                            @if(!$run->isFinal())
+                            @if($canEdit)
                             <button class="btn btn-sm btn-outline-primary edit-adj-btn"
                                     data-item-id="{{ $item->id }}"
                                     data-employee="{{ $item->employee->display_name ?? '' }}"
@@ -205,7 +208,7 @@
 </div>
 
 {{-- Adjustment Modal: named, signed lines per employee (e.g. "House rent" -1000, "Bonus" +500) --}}
-@if(!$run->isFinal())
+@if($canEdit)
 <div class="modal fade" id="adjModal" tabindex="-1" aria-labelledby="adjModalTitle">
     <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-scrollable">
         <div class="modal-content">
@@ -265,7 +268,7 @@
 @endif
 @endsection
 
-@if(!$run->isFinal())
+@if($canEdit)
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -281,8 +284,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Amounts are read as centavos so the shown total matches the server's sum exactly.
     function toCents(text) {
-        const value = String(text).trim().replace(/,/g, '');
-        if (!/^-?\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
+        const value = String(text).trim().replace(/,/g, '').replace(/^−/, '-'); // − typed or pasted
+        if (!/^[+-]?\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
         return Math.round(parseFloat(value) * 100);
     }
 

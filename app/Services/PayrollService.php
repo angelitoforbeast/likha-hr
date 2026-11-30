@@ -50,6 +50,11 @@ class PayrollService
      */
     public function computePayroll(PayrollRun $run): void
     {
+        // Before anything is deleted: without the line columns the items could not be saved.
+        if (!PayrollAdjustment::ready()) {
+            throw new \RuntimeException(PayrollAdjustment::NOT_READY);
+        }
+
         $start = $run->cutoff_start;
         $end = $run->cutoff_end;
 

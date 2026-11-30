@@ -72,7 +72,7 @@ class AdjustmentMigrationTest extends AdjustmentsTestCase
             [$this->e1->id, self::PERIOD_START, '240.00', 'Transport allowance'],
             [$this->e2->id, '2026-09-16', '125.50', 'Adjustment'],
             [$this->e2->id, self::PERIOD_START, '-150.75', 'Adjustment'],
-            [$this->e4->id, self::PERIOD_START, '99.99', mb_substr($longNote, 0, 60)],
+            [$this->e4->id, self::PERIOD_START, '99.99', rtrim(mb_substr($longNote, 0, 60))],
             [$this->e5->id, self::PERIOD_START, '0.00', null],
         ], DB::table('payroll_adjustments')->orderBy('employee_id')->orderBy('cutoff_start')->get()
             ->map(fn ($r) => [(int) $r->employee_id, substr($r->cutoff_start, 0, 10), number_format((float) $r->amount, 2, '.', ''), $r->name])->all());
@@ -82,7 +82,7 @@ class AdjustmentMigrationTest extends AdjustmentsTestCase
         // Every item with an adjustment, the final run's included, has its one-line snapshot.
         $this->assertEquals([['name' => 'Transport allowance', 'amount' => 240.0]], $this->lines($this->run, $this->e1));
         $this->assertEquals([['name' => 'Cash advance', 'amount' => -500.0, 'note' => "  Cash\nadvance  "]], $this->lines($this->finalRun, $this->e1));
-        $this->assertEquals([['name' => mb_substr($longNote, 0, 60), 'amount' => 99.99, 'note' => $longNote]], $this->lines($this->run, $this->e4));
+        $this->assertEquals([['name' => rtrim(mb_substr($longNote, 0, 60)), 'amount' => 99.99, 'note' => $longNote]], $this->lines($this->run, $this->e4));
         $this->assertNull($this->lines($this->run, $this->e5));
 
         // Twice is the same as once.

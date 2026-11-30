@@ -92,22 +92,24 @@ class PayrollItem extends Model
     }
 
     /**
-     * The adjustment lines of this item for display: the snapshot, or for an item written before
-     * lines existed and never migrated, its single adjustment as one line named from its note.
+     * The adjustment lines of this item for display: the snapshot when it adds up to the stored
+     * adjustment, else that adjustment as one line named from its note (an item from before
+     * lines existed, or changed by that code since). So the lines always add up to what is paid.
      */
     public function adjustmentLines(): array
     {
         $lines = $this->adjustment_lines;
-        if (is_array($lines) && $lines !== []) {
+        $cents = PayrollAdjustment::toCents($this->adjustments);
+        if (is_array($lines) && $lines !== [] && PayrollAdjustment::toCents(PayrollAdjustment::sumOf($lines)) === $cents) {
             return $lines;
         }
-        if (PayrollAdjustment::toCents($this->adjustments) === 0) {
+        if ($cents === 0) {
             return [];
         }
 
         return [[
             'name'   => PayrollAdjustment::nameFromNote($this->notes),
-            'amount' => PayrollAdjustment::centsToFloat(PayrollAdjustment::toCents($this->adjustments)),
+            'amount' => PayrollAdjustment::centsToFloat($cents),
         ]];
     }
 }

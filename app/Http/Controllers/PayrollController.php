@@ -47,6 +47,10 @@ class PayrollController extends Controller
             'cutoff_end'   => 'required|date|after_or_equal:cutoff_start',
         ]);
 
+        if (!PayrollAdjustment::ready()) {
+            return back()->withInput()->with('error', PayrollAdjustment::NOT_READY);
+        }
+
         $run = PayrollRun::create([
             'cutoff_start' => $request->cutoff_start,
             'cutoff_end'   => $request->cutoff_end,
@@ -123,13 +127,15 @@ class PayrollController extends Controller
 
         // The edit modal works on the master lines (not the snapshot), so it always shows what
         // a save will change; names used before are offered while typing.
-        $adjustmentLines = $run->isFinal() ? collect() : PayrollAdjustment::linesForCutoff(
+        $adjustmentsReady = PayrollAdjustment::ready();
+        $canEdit = $adjustmentsReady && !$run->isFinal();
+        $adjustmentLines = !$canEdit ? collect() : PayrollAdjustment::linesForCutoff(
             $run->cutoff_start->format('Y-m-d'),
             $run->cutoff_end->format('Y-m-d')
         )->map(fn ($rows) => PayrollAdjustment::forModal($rows));
-        $adjustmentNames = $run->isFinal() ? collect() : PayrollAdjustment::nameSuggestions();
+        $adjustmentNames = $canEdit ? PayrollAdjustment::nameSuggestions() : collect();
 
-        return view('payroll.show', compact('run', 'items', 'totals', 'departments', 'pendingRequests', 'adjustmentLines', 'adjustmentNames'));
+        return view('payroll.show', compact('run', 'items', 'totals', 'departments', 'pendingRequests', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
     }
 
     /**
@@ -180,6 +186,9 @@ class PayrollController extends Controller
         if ($run->isFinal()) {
             return response()->json(['success' => false, 'message' => 'Payroll run is finalized. Cannot edit.'], 403);
         }
+        if (!PayrollAdjustment::ready()) {
+            return response()->json(['success' => false, 'message' => PayrollAdjustment::NOT_READY], 503);
+        }
 
         $request->validate([
             'payroll_item_id' => 'required|integer',
@@ -191,7 +200,7 @@ class PayrollController extends Controller
             // least one character that is not a space.
             'lines.*.name'    => ['bail', 'required', 'string', 'max:' . PayrollAdjustment::MAX_NAME, 'not_regex:/[\p{Cc}\p{Cf}\x{2028}\x{2029}]/u', 'regex:/[^\p{Z}\s]/u'],
             // At most 7 whole digits: longer numbers would overflow when turned into centavos.
-            'lines.*.amount'  => ['bail', 'required', 'numeric', 'regex:/^-?\d{1,7}(\.\d{1,2})?$/', function ($attribute, $value, $fail) {
+            'lines.*.amount'  => ['bail', 'required', 'numeric', 'regex:/^[+-]?\d{1,7}(\.\d{1,2})?$/', function ($attribute, $value, $fail) {
                 $cents = PayrollAdjustment::toCents($value);
                 if ($cents === 0) {
                     $fail('An adjustment line cannot be zero.');
@@ -203,6 +212,7 @@ class PayrollController extends Controller
             'lines.*.name.required' => 'Every line needs a name.',
             'lines.*.name.max'      => 'A line name can be at most ' . PayrollAdjustment::MAX_NAME . ' characters.',
             'lines.*.name.regex'    => 'A line name must be a single line of text.',
+            'lines.*.name.not_regex' => 'A line name must be a single line of text, without invisible characters.',
             'lines.*.amount.regex'  => 'An amount can have at most 2 decimals.',
         ]);
 
@@ -218,11 +228,15 @@ class PayrollController extends Controller
             'amount' => number_format(PayrollAdjustment::toCents($line['amount']) / 100, 2, '.', ''),
         ]);
 
-        $result = \DB::transaction(function () use ($item, $cutoffStart, $cutoffEnd, $wanted) {
+        $result = \DB::transaction(function () use ($run, $item, $cutoffStart, $cutoffEnd, $wanted) {
+            // Read again under a lock: the run may have been finalized, or recomputed, meanwhile.
+            abort_if(PayrollRun::whereKey($run->id)->lockForUpdate()->firstOrFail()->isFinal(), 403, 'Payroll run is finalized. Cannot edit.');
+            $item = PayrollItem::whereKey($item->id)->lockForUpdate()->firstOrFail();
+
             $existing = PayrollAdjustment::where('employee_id', $item->employee_id)
                 ->whereDate('cutoff_start', $cutoffStart)
                 ->whereDate('cutoff_end', $cutoffEnd)
-                ->whereNotNull('name')
+                ->where('amount', '!=', 0)
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -242,12 +256,11 @@ class PayrollController extends Controller
             foreach ($wanted as $line) {
                 if ($line['id'] !== null) {
                     $row = $existing[$line['id']];
-                    $row->fill(['name' => $line['name'], 'amount' => $line['amount']]);
                     // The old note named the line before it was itemized; once renamed it no longer applies.
-                    if ($row->isDirty('name')) {
+                    if ($line['name'] !== $row->lineName()) {
                         $row->notes = null;
                     }
-                    $row->save();
+                    $row->fill(['name' => $line['name'], 'amount' => $line['amount']])->save();
                 } else {
                     PayrollAdjustment::create([
                         'employee_id'  => $item->employee_id,
@@ -315,6 +328,9 @@ class PayrollController extends Controller
         if ($run->isFinal()) {
             return back()->with('error', 'Finalized payroll runs cannot be recomputed.');
         }
+        if (!PayrollAdjustment::ready()) {
+            return back()->with('error', PayrollAdjustment::NOT_READY);
+        }
 
         (new \App\Services\PayrollService())->computePayroll($run);
 
@@ -379,7 +395,8 @@ class PayrollController extends Controller
 
         return response()->streamDownload(function () use ($items, $lineNames, $leading, $lineHeaders, $trailing) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, array_map([self::class, 'csvText'], array_merge($leading, $lineHeaders, $trailing)));
+            // No escape character: PHP's default backslash would let a name like x\" end its cell.
+            fputcsv($handle, array_map([self::class, 'csvText'], array_merge($leading, $lineHeaders, $trailing)), ',', '"', '');
 
             foreach ($items as $item) {
                 $byName = [];
@@ -411,7 +428,7 @@ class PayrollController extends Controller
                     number_format($item->adjustments, 2),
                     number_format($item->final_pay, 2),
                     self::csvText($item->notes ?? ''),
-                ]));
+                ]), ',', '"', '');
             }
 
             fclose($handle);

@@ -1,0 +1,66 @@
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.16
+Configuration: C:\mira\mira\projects\likha-hr-wt010\phpunit.xml
+
+MySQL 8.0.42, port 3397
+seeded: 3393 adjustment rows, 4112 items, 97 runs (63 final)
+same pay: new code before the migration, pages opened and every write refused
+  6 ms: alter table `payroll_adjustments` add `name` varchar(60) null after `cutoff_end`
+  17 ms: alter table `payroll_adjustments` add index `idx_emp_cutoff_adj_lines`(`employee_id`, `cutoff_start`, `cutoff_end`)
+  930 ms: one data step (row locks)
+  5 ms: alter table `payroll_adjustments` drop index `unique_emp_cutoff_adj`
+  10 ms: alter table `payroll_items` add `adjustment_lines` json null after `adjustments`
+  1333 ms: one data step (row locks)
+up took 2330 ms
+same pay: up
+same pay: up again: no row changed
+  32 ms: one data step (row locks)
+  12 ms: alter table `payroll_items` drop `adjustment_lines`
+  18 ms: one data step (row locks)
+  31 ms: alter table `payroll_adjustments` add unique `unique_emp_cutoff_adj`(`employee_id`, `cutoff_start`, `cutoff_end`)
+  4 ms: alter table `payroll_adjustments` drop index `idx_emp_cutoff_adj_lines`
+  6 ms: alter table `payroll_adjustments` drop `name`
+down took 120 ms
+same pay: down
+down gave back every adjustment row and item exactly
+same pay: up stopped after "add `name`"
+  writes refused
+same pay: then up again
+same pay: up stopped after "idx_emp_cutoff_adj_lines`("
+  writes refused
+same pay: then up again
+same pay: up stopped after "update `payroll_adjustments`"
+  writes refused
+same pay: then up again
+same pay: up stopped after "drop index `unique_emp_cutoff_adj`"
+  writes refused
+same pay: then up again
+same pay: up stopped after "add `adjustment_lines`"
+  writes open
+same pay: then up again
+same pay: up stopped after "update `payroll_items`"
+  writes open
+same pay: then up again
+recompute with the new code = compute with the code of 66a7bd1, for 42 employees
++100 and -20 = +80 after the save, the recompute, and delete and recreate; all 42 employees the same
+same pay: down stopped after "update `payroll_items`", writes open
+  then down again and up: same pay, one row of 80.00 with both names in its note
+same pay: down stopped after "drop `adjustment_lines`", writes refused
+  then down again and up: same pay, one row of 80.00 with both names in its note
+same pay: down stopped after "delete from `payroll_adjustments`", writes refused
+  then down again and up: same pay, one row of 80.00 with both names in its note
+same pay: down stopped after "add unique `unique_emp_cutoff_adj`", writes refused
+  then down again and up: same pay, one row of 80.00 with both names in its note
+same pay: down stopped after "drop index `idx_emp_cutoff_adj_lines`", writes refused
+  then down again and up: same pay, one row of 80.00 with both names in its note
+same pay: down stopped after "drop `name`", writes refused
+  then down again and up: same pay, one row of 80.00 with both names in its note
+.                                                                   1 / 1 (100%)
+
+Time: 00:52.096, Memory: 170.00 MB
+
+OK (1 test, 399 assertions)
+data folder: 251 MB
+port 3397 closed
+data folder deleted

@@ -1,0 +1,13 @@
+The new cases before the code change (4d9d276 plus the tests; S-010.14 was rewritten later and then failed on the migration of 4d9d276):
+1) Tests\Feature\Adjustments\AdjustmentSafetyTest::test_s_010_10_example
+Expected response status code [200] but received 422.
+2) Tests\Feature\Adjustments\AdjustmentSafetyTest::test_s_010_11_before_the_migration
+Expected response status code [200] but received 500.
+3) Tests\Feature\Adjustments\AdjustmentSafetyTest::test_s_010_12_rows_the_old_code_wrote
+Failed asserting that two strings are identical.
+4) Tests\Feature\Adjustments\AdjustmentSafetyTest::test_s_010_13_name_made_from_a_note
+Failed asserting that two strings are identical.
+5) Tests\Feature\Adjustments\AdjustmentSafetyTest::test_s_010_15_csv_backslash
+6) Tests\Feature\Adjustments\AdjustmentSafetyTest::test_s_010_16_finalized_meanwhile
+Expected response status code [403] but received 200.
+Tests: 7, Assertions: 22, Failures: 6.

@@ -22,6 +22,7 @@ class MysqlCheckTest extends AdjustmentsTestCase
 
     /** @var string|null the statement after which the migration is stopped */
     private ?string $stopAfter = null;
+    private bool $timing = false;
 
     /** Before anything is created or dropped: the server must be the throwaway one. */
     protected function beforeRefreshingDatabase()
@@ -46,9 +47,23 @@ class MysqlCheckTest extends AdjustmentsTestCase
     public function test_migration(): void
     {
         DB::listen(function ($query) {
+            if ($this->timing && str_starts_with($query->sql, "alter table")) {
+                $this->say(sprintf("  %d ms: %s", $query->time, $query->sql));
+            }
             if ($this->stopAfter !== null && str_contains(strtolower($query->sql), $this->stopAfter)) {
                 $this->stopAfter = null;
                 throw new \RuntimeException('stopped');
+            }
+        });
+
+        // The row locks of each data step, from its start to its commit.
+        $began = 0.0;
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\TransactionBeginning::class, function () use (&$began) {
+            $began = microtime(true);
+        });
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\TransactionCommitted::class, function () use (&$began) {
+            if ($this->timing) {
+                $this->say(sprintf("  %d ms: one data step (row locks)", (microtime(true) - $began) * 1000));
             }
         });
 
@@ -210,7 +225,9 @@ class MysqlCheckTest extends AdjustmentsTestCase
     private function timed(callable $run): int
     {
         $start = microtime(true);
+        $this->timing = true;
         $run();
+        $this->timing = false;
 
         return (int) round((microtime(true) - $start) * 1000);
     }

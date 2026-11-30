@@ -1,0 +1,49 @@
+php vendor/bin/phpunit tests/Feature/Payslip, before any code of spec 017, 2026-11-30:
+Tests: 43, Assertions: 4, Errors: 43.
+Every test failed on code that did not exist yet (calculateRun, PayrollMinutes, payroll:compare, startDateFor).
+
+Second red run, 2026-11-30: only calculateRun() (the same calculation, returning its values), the payroll:compare command, and a temporary PayrollMinutes showing the numbers as the payslip did at 66a7bd1. x = failed:
+ ok S-017.4.1 an unchanged run, draft or final, has no differences
+ x  S-017.4.1 one changed day shows only that employee, each changed field, and the right totals
+ x  S-017.4.1 a run computed by the old calculation shows the new start date, with no pay change in the example
+ ok S-017.4.1 employees on one side only are listed, with whether they are active, and count in the totals
+ ok S-017.4.1 a second stored item of one employee is reported and counted, not hidden
+ ok S-017.4.1 the order of keys and the form of numbers in the stored JSON are not differences
+ ok S-017.4.2 it writes nothing anywhere, makes no outside call, and prints no name, note, reason or punch time
+ ok S-017.4.2 a run that does not exist stops with a clear message and a failure code
+ ok S-017.4.3 the values it compares are exactly the ones a recompute saves
+ x  S-017.2.1 early lunch, late return, late arrival, leaving early and all four: every deducted minute is shown
+ x  S-017.2.1 undertime that is neither late nor early (a missing lunch punch) is Undertime, not Tardiness
+ x  S-017.2.2 every combination of punches: Missing punch only when nothing is paid and a needed punch is missing
+ x  S-017.2.2 one punch after the start: its own line and label, the same pay, days worked and allowance
+ x  S-017.2.2 a day whose punches are all there but gives no payable minutes keeps its present label
+ x  S-017.2.3 holiday, rest day, SIL and overtime days show and pay as before, and none adds minutes the pay does not deduct
+ x  S-017.2.3 a whole SIL over a day without payable minutes pays as before, and its row carries the minutes the pay deducts
+ x  S-017.2.4 old items: the payslip opens, its lines add up, and only complete rows are split
+ x  S-017.2.5 the lines add up to the stored deductions and basic pay for 1 to 480 minutes, at each rate and at two rates
+ x  S-017.2.5 when one centavo of rounding allows no exact split, one combined line names every kind
+ x  S-017.2.5 two rates through the calculation: each line is the sum of its days at their own rates
+ x  S-017.3.1 the list, its totals, the print view, the CSV and the payslip agree
+ x  S-017.3.1 a check is written out with an icon on the list, on paper and in the CSV, not only coloured
+ x  S-017.3.1 the CSV of an item that cannot be split keeps its stored values; a combined line still gives the late amount
+ x  S-017.3.1 text from a stored item is escaped on every screen
+ ok S-017.3.2 a recompute of a draft keeps its manual adjustment and note
+ ok S-017.3.2 viewing, exporting, printing and comparing change nothing, in a draft or a final run
+ x  S-017.1.1 the example: 7 required, 7 worked, 0 absent, late 12, UT 64, 3,010.33 as before
+ x  S-017.1.2 the start on the first day, the last day and before the cutoff
+ x  S-017.1.2 a start after the whole cutoff: no pay and no absence, and the payslip and the list say why
+ ok S-017.1.2 a start after the whole cutoff leaves allowances and deductions per cutoff as they are today
+ x  S-017.1.3 the start date of every history: none, inactive first, reactivated, two rows on one date, a row added later
+ ok S-017.1.3 without a start date the payroll is exactly the one of before
+ x  S-017.1.4 work before the start is paid and counted to the cent as before, and warns on its row, the top and the list
+ x  S-017.1.5 a regular holiday before the start: worked is paid as before, not worked is not paid to an eligible employee
+ x  S-017.1.5 a special holiday before the start pays as before, worked or not, eligible or not
+ x  S-017.1.5 a holiday before the start with punches and no payable minutes was unpaid and stays unpaid
+ x  S-017.1.5 a rest day before the start: worked or not it pays 0 as before; only an unworked regular holiday on it is lost
+ x  S-017.1.5 SIL before the start: none is paid on a day without work; on a worked day it pays as before
+ x  S-017.1.5 approved overtime before the start is paid as before, with or without payable minutes
+ x  S-017.1.5 night work: the date it started on decides, whichever side of the start it ends
+ x  S-017.1.6 several rates and rates that start before, on or after the start pay as before
+ ok S-017.1.7 allowances by day worked: a day without pay before the start gave none and gives none
+ x  S-017.1.7 pay changes of leaving out an unpaid day: a shift that is not 480 minutes, over-deducted minutes and one centavo of rounding
+Tests: 43, Assertions: 51958, Errors: 6, Failures: 25.

@@ -45,6 +45,22 @@ class EmployeeActiveStatus extends Model
     }
 
     /**
+     * The date an employee started (spec 017): effective_from of the earliest row, when its
+     * status is active. Null when there are no rows or the earliest one is inactive: payroll
+     * then has no start date. Rows after it never move it. Of two rows on that same date,
+     * the later-created one counts, as in ScheduleResolver.
+     */
+    public static function startDateFor(int $employeeId): ?string
+    {
+        $first = static::where('employee_id', $employeeId)
+            ->orderBy('effective_from')
+            ->orderByDesc('id')
+            ->first();
+
+        return $first?->status === 'active' ? $first->effective_from->format('Y-m-d') : null;
+    }
+
+    /**
      * Sync the cached status column on the employees table.
      */
     public static function syncEmployeeStatus(int $employeeId): void

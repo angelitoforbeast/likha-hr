@@ -247,8 +247,11 @@ class Employee extends Model
      * Compute required mandays for a date range.
      * Required Mandays = calendar days - rest days - holidays
      * Returns an array with breakdown.
+     *
+     * @param array<string, mixed> $leaveOut dates (as keys) that are neither required, a rest
+     *                                       day nor a holiday: the ones before the start date
      */
-    public function computeRequiredMandays(string $startDate, string $endDate): array
+    public function computeRequiredMandays(string $startDate, string $endDate, array $leaveOut = []): array
     {
         $period = \Carbon\CarbonPeriod::create($startDate, $endDate);
         $calendarDays = 0;
@@ -266,6 +269,9 @@ class Employee extends Model
         foreach ($period as $day) {
             $dateStr = $day->format('Y-m-d');
             $calendarDays++;
+            if (isset($leaveOut[$dateStr])) {
+                continue;
+            }
 
             $isRestDay = $this->isDayOff($dateStr);
             $holiday = Holiday::getHolidayForDate($dateStr);

@@ -103,6 +103,7 @@
                         <th class="text-center" style="font-size:0.7rem;">Absent</th>
                         <th class="text-center" style="font-size:0.7rem;">Late<br>Min</th>
                         <th class="text-center" style="font-size:0.7rem;">UT<br>Min</th>
+                        <th class="text-center" style="font-size:0.7rem;">Missing<br>Punch Min</th>
                         <th class="text-end" style="background:#2c5f2d;color:#fff;">Basic Pay</th>
                         <th class="text-end text-success" style="font-size:0.7rem;">Earnings</th>
                         <th class="text-end text-danger" style="font-size:0.7rem;">Deductions</th>
@@ -113,8 +114,17 @@
                 </thead>
                 <tbody>
                     @forelse($items as $item)
+                    @php $itemMinutes = $minutes[$item->id]; @endphp
                     <tr id="item-row-{{ $item->id }}">
-                        <td class="fw-semibold">{{ $item->employee->display_name ?? '—' }}</td>
+                        <td class="fw-semibold">
+                            {{ $item->employee->display_name ?? '—' }}
+                            @foreach($itemMinutes->warnings as $warning)
+                            <div class="text-danger" style="font-size:0.7rem;"><i class="bi bi-exclamation-triangle-fill"></i> Needs check: {{ $warning }}</div>
+                            @endforeach
+                            @if($itemMinutes->startsAfterCutoff)
+                            <div class="text-muted fw-normal" style="font-size:0.7rem;">{{ $itemMinutes::STARTS_AFTER_CUTOFF }}</div>
+                            @endif
+                        </td>
                         <td>
                             @if($item->employee->department ?? null)
                                 <span class="badge bg-info text-dark" style="font-size:0.7rem;">{{ $item->employee->department->name }}</span>
@@ -128,11 +138,14 @@
                         <td class="text-center {{ $item->absent_days > 0 ? 'text-danger fw-bold' : '' }}">
                             {{ $item->absent_days }}
                         </td>
-                        <td class="text-center {{ $item->total_late_minutes > 0 ? 'text-danger' : '' }}">
-                            {{ $item->total_late_minutes }}
+                        <td class="text-center {{ $itemMinutes->late > 0 ? 'text-danger' : '' }}">
+                            {{ $itemMinutes->late }}
                         </td>
-                        <td class="text-center {{ ($item->total_early_minutes ?? 0) > 0 ? 'text-danger' : '' }}">
-                            {{ $item->total_early_minutes ?? 0 }}
+                        <td class="text-center {{ $itemMinutes->undertime > 0 ? 'text-danger' : '' }}">
+                            {{ $itemMinutes->undertime }}
+                        </td>
+                        <td class="text-center {{ $itemMinutes->missing > 0 ? 'text-danger' : '' }}">
+                            {{ $itemMinutes->missing }}
                         </td>
                         <td class="text-end fw-semibold">{{ number_format($item->base_pay, 2) }}</td>
                         <td class="text-end {{ ($item->total_earnings ?? 0) > 0 ? 'text-success' : '' }}">
@@ -165,7 +178,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="14" class="text-center text-muted py-4">
+                        <td colspan="15" class="text-center text-muted py-4">
                             No payroll items found.
                         </td>
                     </tr>
@@ -181,6 +194,7 @@
                         <td class="text-center">{{ $totals['absent_days'] }}</td>
                         <td class="text-center">{{ $totals['total_late_minutes'] }}</td>
                         <td class="text-center">{{ $totals['total_early_minutes'] ?? 0 }}</td>
+                        <td class="text-center">{{ $totals['missing_punch_minutes'] }}</td>
                         <td class="text-end">{{ number_format($totals['base_pay'], 2) }}</td>
                         <td class="text-end text-success">{{ number_format($totals['total_earnings'] ?? 0, 2) }}</td>
                         <td class="text-end text-danger">{{ number_format($totals['total_deductions'] ?? 0, 2) }}</td>
@@ -199,10 +213,11 @@
 <div class="card border-0 shadow-sm mt-3">
     <div class="card-body small text-muted">
         <strong>Computation Reference:</strong><br>
-        <strong>Basic Pay</strong> = (Daily Rate &times; Required Mandays) &minus; Absence Ded. &minus; Late Ded. &minus; Undertime Ded.<br>
+        <strong>Basic Pay</strong> = (Daily Rate &times; Required Mandays) &minus; Absence Ded. &minus; Late Ded. &minus; Undertime Ded. &minus; Missing Punch Ded.<br>
         <strong>Absence Ded.</strong> = Daily Rate &times; Absent Days &nbsp;|&nbsp;
         <strong>Late Ded.</strong> = (Late Min &divide; 60 &divide; 8) &times; Daily Rate &nbsp;|&nbsp;
-        <strong>Undertime Ded.</strong> = (UT Min &divide; 60 &divide; 8) &times; Daily Rate<br>
+        <strong>Undertime Ded.</strong> = (UT Min &divide; 60 &divide; 8) &times; Daily Rate &nbsp;|&nbsp;
+        <strong>Missing Punch Ded.</strong> = (Missing Punch Min &divide; 60 &divide; 8) &times; Daily Rate<br>
         <strong>NET PAY</strong> = Basic Pay + Earnings (Rice Allowance, etc.) &minus; Deductions (SSS, PhilHealth, Pag-ibig) + Adjustments
     </div>
 </div>

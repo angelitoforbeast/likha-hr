@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
+use App\Services\PayrollMinutes;
 use App\Services\PayrollService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -97,6 +98,7 @@ class PayrollController extends Controller
             $name = $item->employee?->actual_name ?: $item->employee?->full_name ?: '';
             return mb_strtolower($dept) . '|' . mb_strtolower($name);
         })->values();
+        $minutes = $this->minutesOf($items);
 
         $totals = [
             'required_mandays'       => $items->sum('required_mandays'),
@@ -104,8 +106,9 @@ class PayrollController extends Controller
             'absent_days'            => $items->sum('absent_days'),
             'total_work_minutes'     => $items->sum('total_work_minutes'),
             'total_days_decimal'     => $items->sum('total_days_decimal'),
-            'total_late_minutes'     => $items->sum('total_late_minutes'),
-            'total_early_minutes'    => $items->sum('total_early_minutes'),
+            'total_late_minutes'     => $minutes->sum('late'),
+            'total_early_minutes'    => $minutes->sum('undertime'),
+            'missing_punch_minutes'  => $minutes->sum('missing'),
             'total_overtime_minutes' => $items->sum('total_overtime_minutes'),
             'base_pay'               => $items->sum('base_pay'),
             'late_deduction'         => $items->sum('late_deduction'),
@@ -135,7 +138,7 @@ class PayrollController extends Controller
         )->map(fn ($rows) => PayrollAdjustment::forModal($rows));
         $adjustmentNames = $canEdit ? PayrollAdjustment::nameSuggestions() : collect();
 
-        return view('payroll.show', compact('run', 'items', 'totals', 'departments', 'pendingRequests', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
+        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
     }
 
     /**
@@ -399,6 +402,8 @@ class PayrollController extends Controller
             fputcsv($handle, array_map([self::class, 'csvText'], array_merge($leading, $lineHeaders, $trailing)), ',', '"', '');
 
             foreach ($items as $item) {
+                $minutes = PayrollMinutes::of($item);
+                [$lateMinutes, $earlyMinutes, $lateDeduction, $earlyDeduction] = $minutes->csvColumns();
                 $byName = [];
                 foreach ($item->adjustmentLines() as $line) {
                     $byName[$line['name']] = ($byName[$line['name']] ?? 0) + PayrollAdjustment::toCents($line['amount']);
@@ -415,11 +420,11 @@ class PayrollController extends Controller
                     $item->required_mandays,
                     $item->days_worked,
                     $item->absent_days,
-                    $item->total_late_minutes,
-                    $item->total_early_minutes ?? 0,
+                    $lateMinutes,
+                    $earlyMinutes,
                     number_format($item->base_pay, 2),
-                    number_format($item->late_deduction ?? 0, 2),
-                    number_format($item->early_deduction ?? 0, 2),
+                    number_format($lateDeduction, 2),
+                    number_format($earlyDeduction, 2),
                     number_format($item->absence_deduction ?? 0, 2),
                     number_format($item->total_earnings ?? 0, 2),
                     number_format($item->total_deductions ?? 0, 2),
@@ -427,7 +432,7 @@ class PayrollController extends Controller
                 ], $lineCells, [
                     number_format($item->adjustments, 2),
                     number_format($item->final_pay, 2),
-                    self::csvText($item->notes ?? ''),
+                    self::csvText($minutes->csvNotes()),
                 ]), ',', '"', '');
             }
 
@@ -493,6 +498,14 @@ class PayrollController extends Controller
             'final_pay'          => $items->sum('final_pay'),
         ];
 
-        return view('payroll.pdf', compact('run', 'items', 'totals'));
+        $minutes = $this->minutesOf($items);
+
+        return view('payroll.pdf', compact('run', 'items', 'minutes', 'totals'));
+    }
+
+    /** @return \Illuminate\Support\Collection<int, PayrollMinutes> the minutes of each item, by its id */
+    private function minutesOf(\Illuminate\Support\Collection $items): \Illuminate\Support\Collection
+    {
+        return $items->mapWithKeys(fn (PayrollItem $item) => [$item->id => PayrollMinutes::of($item)]);
     }
 }

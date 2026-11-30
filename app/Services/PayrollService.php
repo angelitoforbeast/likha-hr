@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AttendanceDay;
 use App\Models\BenefitType;
 use App\Models\Employee;
+use App\Models\EmployeeActiveStatus;
 use App\Models\EmployeeBenefit;
 use App\Models\EmployeeRate;
 use App\Models\Holiday;
@@ -12,6 +13,7 @@ use App\Models\PayrollAdjustment;
 use App\Models\PayRate;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
+use App\Models\Shift;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +48,7 @@ class PayrollService
     protected float $specialHolidayWorkedRate = 1.30;    // 130% if worked
 
     /**
-     * Compute payroll items for a payroll run.
+     * Compute payroll items for a payroll run: saves exactly what calculateRun() gives.
      */
     public function computePayroll(PayrollRun $run): void
     {
@@ -55,24 +57,40 @@ class PayrollService
             throw new \RuntimeException(PayrollAdjustment::NOT_READY);
         }
 
-        $start = $run->cutoff_start;
-        $end = $run->cutoff_end;
+        DB::transaction(function () use ($run) {
+            $items = $this->calculateRun($run);
 
-        // Get all active employees
-        $employees = Employee::where('status', 'active')->get();
-
-        DB::transaction(function () use ($run, $employees, $start, $end) {
             // Remove existing items for this run (recompute)
             PayrollItem::where('payroll_run_id', $run->id)->delete();
 
-            foreach ($employees as $employee) {
-                $this->computeForEmployee($run, $employee, $start, $end);
+            foreach ($items as $values) {
+                PayrollItem::create($values);
             }
         });
     }
 
     /**
-     * Compute payroll for a single employee.
+     * Calculate the items of a payroll run and save nothing. computePayroll() and the
+     * payroll:compare command (spec 017) both use it, so the two cannot differ.
+     *
+     * @return array<int, array<string, mixed>> employee id => the values of its payroll item
+     */
+    public function calculateRun(PayrollRun $run): array
+    {
+        $items = [];
+        foreach (Employee::where('status', 'active')->get() as $employee) {
+            $values = $this->calculateForEmployee($run, $employee, $run->cutoff_start, $run->cutoff_end);
+            if ($values !== null) {
+                $items[$employee->id] = $values;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Calculate payroll for a single employee: the values of the payroll item, or null when
+     * the employee has no rate. It only reads.
      *
      * LOGIC:
      * Basic Pay = daily_rate × required_mandays - absence_deduction - late_deduction - undertime_deduction
@@ -87,8 +105,12 @@ class PayrollService
      * - Special Non-Working + WORKED = 130% daily rate (in Earnings)
      *
      * For non-eligible employees: holidays are treated as regular working days.
+     *
+     * Start date (spec 017): a date before it counts, as any date, only when it has payable
+     * minutes. Any other date before it is not required, absent, a holiday, a rest day or
+     * SIL; only overtime approved on it is still paid.
      */
-    protected function computeForEmployee(PayrollRun $run, Employee $employee, $start, $end): void
+    protected function calculateForEmployee(PayrollRun $run, Employee $employee, $start, $end): ?array
     {
         $startStr = $start instanceof Carbon ? $start->format('Y-m-d') : (string) $start;
         $endStr = $end instanceof Carbon ? $end->format('Y-m-d') : (string) $end;
@@ -96,7 +118,7 @@ class PayrollService
         // 1. Get daily rate for this employee (primary rate for display; per-day rates used in computation)
         $dailyRate = $this->getDailyRate($employee, $startStr, $endStr);
         if ($dailyRate <= 0) {
-            return; // No rate set, skip
+            return null; // No rate set, skip
         }
 
         // Check if employee has multiple rates during this cutoff
@@ -110,21 +132,44 @@ class PayrollService
             ->get();
         $hasMultipleRates = $allRates->count() > 1;
 
-        // 2. Compute required mandays
-        $mandaysData = $employee->computeRequiredMandays($startStr, $endStr);
-        $requiredMandays = $mandaysData['required_mandays'];
-
-        // 3. Get attendance days (days actually worked)
+        // 2. Get attendance days (days actually worked)
         $attendanceDays = AttendanceDay::where('employee_id', $employee->id)
             ->whereBetween('work_date', [$startStr, $endStr])
             ->get();
+
+        // Spec 017: the dates before the start date that do not count, and the ones that do
+        // because they were worked.
+        $startDate = EmployeeActiveStatus::startDateFor($employee->id);
+        $beforeStart = [];
+        $workedBeforeStart = [];
+        if ($startDate !== null && $startDate > $startStr) {
+            $workedDates = $attendanceDays->filter(fn ($day) => (int) $day->payable_work_minutes > 0)
+                ->mapWithKeys(fn ($day) => [$day->work_date->format('Y-m-d') => true])
+                ->all();
+            foreach (CarbonPeriod::create($startStr, $endStr) as $day) {
+                $dStr = $day->format('Y-m-d');
+                if ($dStr >= $startDate) {
+                    break;
+                }
+                if (isset($workedDates[$dStr])) {
+                    $workedBeforeStart[$dStr] = true;
+                } else {
+                    $beforeStart[$dStr] = true;
+                }
+            }
+        }
+
+        // 3. Compute required mandays
+        $mandaysData = $employee->computeRequiredMandays($startStr, $endStr, $beforeStart);
+        $requiredMandays = $mandaysData['required_mandays'];
 
         // SIL applications in this cutoff — SIL days are paid as regular working days without
         // requiring attendance. Track them so payroll adds their pay and the breakdown shows them.
         $silDatesInPeriod = \App\Models\SilApplication::where('employee_id', $employee->id)
             ->whereBetween('sil_date', [$startStr, $endStr])
             ->get()
-            ->keyBy(fn ($s) => $s->sil_date->format('Y-m-d'));
+            ->keyBy(fn ($s) => $s->sil_date->format('Y-m-d'))
+            ->diffKeys($beforeStart);
 
         // Build a set of dates that have attendance
         $attendanceDateSet = [];
@@ -188,6 +233,40 @@ class PayrollService
             $isRestDay = $employee->isDayOff($dateStr);
             $holiday = Holiday::getHolidayForDate($dateStr);
             $isHolidayEligibleForDay = $employee->isHolidayEligibleForDate($dateStr);
+
+            if (isset($beforeStart[$dateStr])) {
+                // Before the start date and not worked: nothing is counted or deducted. The
+                // punches are shown for HR to check, and approved overtime is paid as on any
+                // day (none on a rest day).
+                $dayOtMinutes = $isRestDay ? 0 : (int) ($day->approved_overtime_minutes ?? 0);
+                $dayOtRate = null;
+                $dayOtAmount = 0.0;
+                if ($this->otEnabled && $dayOtMinutes > 0) {
+                    $dayOtRate = EmployeeRate::getActiveRate($employee->id, $dateStr) ?? $dailyRate;
+                    $dayOtAmount = $this->computeOtPay($dayOtMinutes, $dayOtRate);
+                    $otPay += $dayOtAmount;
+                    $totalOvertimeMinutes += $dayOtMinutes;
+                }
+                $hasPunches = $day->time_in || $day->lunch_out || $day->lunch_in || $day->time_out;
+                $startText = Carbon::parse($startDate)->format('M d');
+
+                $row = array_merge($this->beforeStartRow($dateStr), [
+                    'time_in'    => $day->time_in ? $day->time_in->format('H:i') : null,
+                    'lunch_out'  => $day->lunch_out ? $day->lunch_out->format('H:i') : null,
+                    'lunch_in'   => $day->lunch_in ? $day->lunch_in->format('H:i') : null,
+                    'time_out'   => $day->time_out ? $day->time_out->format('H:i') : null,
+                    'ot'         => $dayOtMinutes,
+                    'ot_rate'    => $dayOtRate,
+                    'ot_amount'  => $dayOtAmount,
+                ]);
+                if ($dayOtMinutes > 0) {
+                    $row['warning'] = "Approved overtime before start date ({$startText}). Check the start date.";
+                } elseif ($hasPunches) {
+                    $row['warning'] = "Punches before start date ({$startText}). Check the start date or the missing punches.";
+                }
+                $dailyBreakdown[] = $row;
+                continue;
+            }
 
             if ($isRestDay) {
                 // Rest day — whether worked or not, do NOT count in payroll
@@ -376,7 +455,7 @@ class PayrollService
                 ];
             }
 
-            $dailyBreakdown[] = [
+            $row = [
                 'date'       => $dateStr,
                 'type'       => $dayType,
                 'status'     => $day->status ?? 'Present',
@@ -395,6 +474,11 @@ class PayrollService
                 'ot_amount'  => $dayOtAmount,    // per-day OT pay amount
                 'amount'     => $breakdownAmount,
             ];
+            if (!$isHolidayDay && $dayPayable <= 0) {
+                // Says why nothing is paid (spec 017); the minutes are deducted the same way.
+                $row['missing_punch'] = $this->lacksNeededPunch($day);
+            }
+            $dailyBreakdown[] = $row;
         }
 
         // 4b. Fill in "missing" dates so the payslip's Daily Breakdown shows the full cutoff.
@@ -426,9 +510,15 @@ class PayrollService
                     $breakdownDateSet[$dStr] = true;
                     continue;
                 }
-                // Remove any prior entry for this date, then append the SIL row.
+                // Remove any prior entry for this date, then append the SIL row. A whole SIL
+                // over a day without payable minutes keeps the minutes the pay deducts for
+                // that day, so that every deducted minute is on a row (spec 017).
+                $prior = collect($dailyBreakdown)->firstWhere('date', $dStr);
+                $deducted = isset($prior['missing_punch'])
+                    ? array_intersect_key($prior, array_flip(['late', 'early', 'undertime', 'missing_punch']))
+                    : [];
                 $dailyBreakdown = array_values(array_filter($dailyBreakdown, fn ($b) => ($b['date'] ?? '') !== $dStr));
-                $dailyBreakdown[] = [
+                $dailyBreakdown[] = $deducted + [
                     'date'   => $dStr, 'type' => 'sil', 'status' => $silApp->label(),
                     'sil_days' => $silDays,
                     'time_in' => null, 'lunch_out' => null, 'lunch_in' => null, 'time_out' => null,
@@ -442,6 +532,11 @@ class PayrollService
             }
 
             if (isset($breakdownDateSet[$dStr])) continue;
+
+            if (isset($beforeStart[$dStr])) {
+                $dailyBreakdown[] = $this->beforeStartRow($dStr);
+                continue;
+            }
 
             $dayRate       = EmployeeRate::getActiveRate($employee->id, $dStr) ?? $dailyRate;
             $holidayForDay = Holiday::getHolidayForDate($dStr);
@@ -474,6 +569,12 @@ class PayrollService
         }
         // Keep the breakdown chronological now that fill-in rows have been appended.
         usort($dailyBreakdown, fn ($a, $b) => strcmp($a['date'], $b['date']));
+
+        foreach ($dailyBreakdown as $i => $row) {
+            if (isset($workedBeforeStart[$row['date']])) {
+                $dailyBreakdown[$i]['warning'] = 'Worked before start date (' . Carbon::parse($startDate)->format('M d') . '). Check the start date.';
+            }
+        }
 
         // 5. Check each holiday date to determine worked vs not worked
         // Note: holiday dates returned by computeRequiredMandays are already filtered
@@ -775,8 +876,8 @@ class PayrollService
         $finalPay = round($grossPay + $totalEarnings - $totalDeductions + $adjustmentAmount, 2);
         $finalPay = max(0, $finalPay);
 
-        // 14. Create payroll item
-        PayrollItem::create([
+        // 14. The values of the payroll item
+        return [
             'payroll_run_id'         => $run->id,
             'employee_id'            => $employee->id,
             'total_work_minutes'     => $totalWorkMinutes,
@@ -804,7 +905,33 @@ class PayrollService
             'notes'                  => $adjustmentNotes,
             'daily_breakdown'        => $dailyBreakdown,
             'holiday_earnings_detail' => $holidayEarningsDetail,
-        ]);
+        ];
+    }
+
+    /** The daily breakdown row of a date before the start date: no minutes, rate or amount. */
+    protected function beforeStartRow(string $date): array
+    {
+        return [
+            'date'   => $date, 'type' => 'before_start', 'status' => 'Before start',
+            'time_in' => null, 'lunch_out' => null, 'lunch_in' => null, 'time_out' => null,
+            'work_mins' => 0, 'hours' => 0, 'rate' => null,
+            'late' => 0, 'early' => 0, 'undertime' => 0, 'ot' => 0,
+            'amount' => 0,
+        ];
+    }
+
+    /**
+     * Whether a punch a paid day needs is missing: the time in or out, or a lunch punch when
+     * the shift the day was computed with has a lunch (as AttendanceComputeService decides).
+     */
+    protected function lacksNeededPunch(AttendanceDay $day): bool
+    {
+        if (!$day->time_in || !$day->time_out) {
+            return true;
+        }
+        $shift = $day->shift_id ? Shift::find($day->shift_id) : null;
+
+        return $shift && $shift->lunch_start && $shift->lunch_end && (!$day->lunch_out || !$day->lunch_in);
     }
 
     /**
@@ -860,7 +987,7 @@ class PayrollService
      * Compute a minute-based deduction/amount.
      * Formula: (minutes / 60 / 8) × daily_rate
      */
-    protected function computeMinuteBasedAmount(int $minutes, float $dailyRate): float
+    public function computeMinuteBasedAmount(int $minutes, float $dailyRate): float
     {
         if ($minutes <= 0 || $dailyRate <= 0) {
             return 0;

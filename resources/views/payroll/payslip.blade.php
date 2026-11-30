@@ -4,6 +4,8 @@
 @section('page-title', 'Payslip')
 
 @section('content')
+{{-- The deducted minutes under their own names (spec 017); an old item may keep its present lines. --}}
+@php $minutes = \App\Services\PayrollMinutes::of($item); @endphp
 <style>
     @media print {
         .no-print { display: none !important; }
@@ -64,6 +66,13 @@
             </div>
         </div>
 
+        @foreach($minutes->warnings as $warning)
+        <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle-fill"></i> {{ $warning }}</div>
+        @endforeach
+        @if($minutes->startsAfterCutoff)
+        <div class="alert alert-secondary py-2 small mb-2"><i class="bi bi-info-circle"></i> {{ $minutes::STARTS_AFTER_CUTOFF }}</div>
+        @endif
+
         {{-- Attendance Summary --}}
         @php
             // Derive SIL day count from the stored daily_breakdown so we can display it
@@ -92,10 +101,16 @@
             </div>
             <div class="col text-center">
                 <div class="small text-muted">Late + UT (min)</div>
-                <div class="fw-bold fs-5 {{ ($item->total_late_minutes + ($item->total_early_minutes ?? 0)) > 0 ? 'text-warning' : '' }}">
-                    {{ $item->total_late_minutes + ($item->total_early_minutes ?? 0) }}
+                <div class="fw-bold fs-5 {{ ($minutes->late + $minutes->undertime) > 0 ? 'text-warning' : '' }}">
+                    {{ $minutes->late + $minutes->undertime }}
                 </div>
             </div>
+            @if($minutes->missing > 0)
+            <div class="col text-center">
+                <div class="small text-muted">Missing punch (min)</div>
+                <div class="fw-bold fs-5 text-warning">{{ $minutes->missing }}</div>
+            </div>
+            @endif
         </div>
 
         <div class="payslip-divider"></div>
@@ -118,19 +133,12 @@
         </div>
         @endif
 
-        @if($item->total_late_minutes > 0)
+        @foreach($minutes->lines() as $line)
         <div class="payslip-row sub-deduction">
-            <span>Less: Tardiness ({{ $item->total_late_minutes }} min)</span>
-            <span>(&#8369;{{ number_format($item->late_deduction, 2) }})</span>
+            <span>{{ $line['label'] }}</span>
+            <span>(&#8369;{{ number_format($line['amount'], 2) }})</span>
         </div>
-        @endif
-
-        @if(($item->total_early_minutes ?? 0) > 0)
-        <div class="payslip-row sub-deduction">
-            <span>Less: Undertime ({{ $item->total_early_minutes }} min)</span>
-            <span>(&#8369;{{ number_format($item->early_deduction, 2) }})</span>
-        </div>
-        @endif
+        @endforeach
 
         <div class="payslip-row total">
             <span>BASIC PAY</span>
@@ -245,7 +253,7 @@
         @endif
 
         {{-- DAILY BREAKDOWN Section --}}
-        @php $breakdown = $item->daily_breakdown ?? []; @endphp
+        @php $breakdown = is_array($item->daily_breakdown) ? array_filter($item->daily_breakdown, 'is_array') : []; @endphp
         @if(count($breakdown) > 0)
         <div class="payslip-divider"></div>
         <div class="payslip-section-title"><i class="bi bi-calendar3"></i> Daily Breakdown</div>
@@ -279,9 +287,13 @@
             @foreach($breakdown as $bd)
                 @php
                     $isNotCounted = ($bd['not_counted'] ?? false);
+                    $isBeforeStart = (($bd['type'] ?? '') === 'before_start');
+                    $bdMinutes = $minutes->row($bd);
                     $rowClass = '';
                     $rowStyle = '';
-                    if (($bd['type'] ?? '') === 'rest_day') {
+                    if ($isBeforeStart) {
+                        $rowClass = 'table-secondary text-muted';
+                    } elseif (($bd['type'] ?? '') === 'rest_day') {
                         $rowClass = 'table-secondary';
                     } elseif (($bd['type'] ?? '') === 'rest_day_worked') {
                         // ALARMING: worked on rest day but NOT counted
@@ -300,7 +312,8 @@
                         'rest_day_worked' => "\u{26A0} RD-P (NOT COUNTED)",
                         'holiday' => '<i class="bi bi-star-fill text-warning"></i> Holiday',
                         'holiday_not_worked' => '<i class="bi bi-star text-warning"></i> Holiday (not worked)',
-                        'absent' => 'Absent',
+                        'absent' => $bdMinutes['missing'] > 0 ? 'Missing punch' : 'Absent',
+                        'before_start' => 'Before start',
                         'sil' => '<i class="bi bi-cup-hot text-info"></i> ' . ((float) ($bd['sil_days'] ?? 1) < 1 ? 'SIL ½' : 'SIL'),
                         default => 'Regular',
                     };
@@ -310,8 +323,8 @@
                     if (!$isNotCounted) {
                         $totalBdHours += ($bd['hours'] ?? 0);
                         if (!$isHolidayRow) {
-                            $totalBdLate += ($bd['late'] ?? 0);
-                            $totalBdUT += ($bd['undertime'] ?? 0);
+                            $totalBdLate += $bdMinutes['late'];
+                            $totalBdUT += $bdMinutes['undertime'];
                         }
                         $totalBdOT += ($bd['ot'] ?? 0);
                         $totalBdAmount += ($bd['amount'] ?? 0);
@@ -319,17 +332,31 @@
                 @endphp
                 <tr class="{{ $rowClass }}" style="{{ $rowStyle }}">
                     <td>{{ \Carbon\Carbon::parse($bd['date'])->format('M d') }}</td>
-                    <td>{!! $typeLabel !!}</td>
+                    <td>
+                        {!! $typeLabel !!}
+                        @if(is_string($bd['warning'] ?? null))
+                        <div class="text-dark fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> {{ $bd['warning'] }}</div>
+                        @endif
+                    </td>
                     <td class="text-center">{{ $bd['time_in'] ?? '—' }}</td>
                     <td class="text-center">{{ $bd['lunch_out'] ?? '—' }}</td>
                     <td class="text-center">{{ $bd['lunch_in'] ?? '—' }}</td>
                     <td class="text-center">{{ $bd['time_out'] ?? '—' }}</td>
-                    <td class="text-end">{{ $bd['hours'] ?? 0 }}h</td>
-                    <td class="text-end {{ ($bd['late'] ?? 0) > 0 ? ($isNotCounted ? '' : 'text-danger') : '' }}">{{ ($bd['late'] ?? 0) > 0 ? $bd['late'] . 'm' : '—' }}</td>
-                    <td class="text-end {{ ($bd['undertime'] ?? 0) > 0 ? ($isNotCounted ? '' : 'text-danger') : '' }}">{{ ($bd['undertime'] ?? 0) > 0 ? $bd['undertime'] . 'm' : '—' }}</td>
+                    <td class="text-end">{{ $isBeforeStart ? '—' : ($bd['hours'] ?? 0) . 'h' }}</td>
+                    @if($bdMinutes['missing'] > 0)
+                    <td class="text-end text-danger" colspan="2">Missing punch {{ $bdMinutes['missing'] }}m</td>
+                    @else
+                    <td class="text-end {{ $bdMinutes['late'] > 0 ? ($isNotCounted ? '' : 'text-danger') : '' }}">{{ $bdMinutes['late'] > 0 ? $bdMinutes['late'] . 'm' : '—' }}</td>
+                    <td class="text-end {{ $bdMinutes['undertime'] > 0 ? ($isNotCounted ? '' : 'text-danger') : '' }}">{{ $bdMinutes['undertime'] > 0 ? $bdMinutes['undertime'] . 'm' : '—' }}</td>
+                    @endif
                     <td class="text-end {{ ($bd['ot'] ?? 0) > 0 ? ($isNotCounted ? '' : 'text-success') : '' }}">{{ ($bd['ot'] ?? 0) > 0 ? $bd['ot'] . 'm' : '—' }}</td>
+                    @if($isBeforeStart)
+                    <td class="text-end">—</td>
+                    <td class="text-end">—</td>
+                    @else
                     <td class="text-end">&#8369;{{ number_format($bd['rate'] ?? $item->daily_rate, 2) }}</td>
                     <td class="text-end">@if($isNotCounted)<s style="opacity:0.6">&#8369;0.00</s>@else&#8369;{{ number_format($bd['amount'] ?? 0, 2) }}@endif</td>
+                    @endif
                 </tr>
             @endforeach
             </tbody>
@@ -343,6 +370,13 @@
                     <td></td>
                     <td class="text-end">&#8369;{{ number_format($totalBdAmount, 2) }}</td>
                 </tr>
+                @if($minutes->missing > 0)
+                <tr>
+                    <td colspan="7" class="text-end">MISSING PUNCH ({{ $minutes->missingDays }} {{ $minutes->missingDays === 1 ? 'day' : 'days' }})</td>
+                    <td colspan="2" class="text-end">{{ $minutes->missing }}m</td>
+                    <td colspan="3"></td>
+                </tr>
+                @endif
             </tfoot>
         </table>
         </div>

@@ -578,7 +578,7 @@ As the owner, I want a daily rate saved by HR or an admin to wait for my approva
 
 ## Slice 017 – Payroll starts at the first active date, and the payslip shows every minute it deducts
 
-Slice 017: 43 passed, 0 failed, 0 blocked, 0 skipped
+Slice 017: 59 passed, 0 failed, 0 blocked, 0 skipped
 
 Tests live in `tests/Feature/Payslip/`, on the fixtures of Slice 002 plus a draft run for Nov 11–25, 2026, a shift 08:00–17:00 with lunch 14:00–15:00, and Employee A, whose active status, 440.00 rate, shift and employment status start on Nov 18. Each computed case is compared with a copy of the calculation at 66a7bd1 (`PayrollServiceBefore017`, tests only), and checks that the calculated values are the saved ones and that the payslip's lines add up to the stored deductions.
 
@@ -594,6 +594,8 @@ As HR, we want days before an employee's first active date left out of the payro
 | S-017.1.5 | edge | Before the start: a worked holiday, rest day or SIL day, approved overtime and night work pay as before; an unworked regular holiday (eligible, also on a rest day) and SIL on a day without payable minutes are not paid; a night belongs to the date it started on | `StartDateTest::test_s_017_1_5_*` (7 tests) | Passed · 2026-11-30 · auto |
 | S-017.1.6 | edge | One or several rates that start before, on or after the start, and a rate after the midpoint (spec 014), pay as before; a start date without a rate stays out of the payroll | `StartDateTest::test_s_017_1_6_rates` | Passed · 2026-11-30 · auto |
 | S-017.1.7 | edge | Rice and SSS are unchanged; the pay changes of leaving out an unpaid day before the start are pinned: a 7-hour shift −55.00, a 9-hour shift +55.00, 600 deducted minutes +110.00, one centavo of rounding either way | `StartDateTest::test_s_017_1_7_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.1.8 | negative | A start date entered too late: each row whose SIL (whole or half, also with an unpaid punch) or eligible regular-holiday pay (also on a rest day) was left out warns, on the payslip, list, print view and CSV; none for special holidays, employees not eligible, worked days, days from the start on, or no start date | `StartDateTest::test_s_017_1_8_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.1.9 | edge | More pinned pay changes of unpaid days before the start: a gap between rates and the old pay_rates ±40.00; rounding ±0.02, +0.03 and +0.06; SIL with an unpaid punch on 7, 8 and 9-hour shifts | `StartDateTest::test_s_017_1_9_*` (3 tests) | Passed · 2026-11-30 · auto |
 
 ### S-017.2 Every deducted minute is on the payslip under its own name (P1)
 As an employee and HR, we want late, undertime and missing-punch minutes each shown as what they are, so that the payslip explains exactly what was deducted.
@@ -613,6 +615,7 @@ As HR, we want the same numbers and warnings in every place, so that no file tel
 |---|---|---|---|---|
 | S-017.3.1 | happy | The list, its totals, the print view (PDF) and the payslip agree; the CSV keeps its columns, with missing punch inside Early and said in Notes; a check is text with an icon; stored text is escaped | `RunAndFilesTest::test_s_017_3_1_*` (4 tests) | Passed · 2026-11-30 · auto |
 | S-017.3.2 | negative | A recompute of a draft keeps the manual adjustment and note; viewing, exporting, printing and comparing change no row of any table, draft or final; a final run is not recomputed | `RunAndFilesTest::test_s_017_3_2_*` (2 tests) | Passed · 2026-11-30 · auto |
+| S-017.3.3 | edge | When the list splits an item's minutes and the CSV keeps the stored ones, Notes say so after HR's note, in the same columns | `RunAndFilesTest::test_s_017_3_3_*` | Passed · 2026-11-30 · auto |
 
 ### S-017.4 payroll:compare shows what a recompute would change (P1)
 As the owner, I want to see what a recompute changes before anyone runs it, so that no pay changes unseen.
@@ -622,7 +625,10 @@ As the owner, I want to see what a recompute changes before anyone runs it, so t
 | S-017.4.1 | happy | An unchanged draft or final run has no differences; after one changed day, only that employee's changed fields and −27.50; a run from the old calculation lists the days that change and no pay change; employees on one side only, or stored twice, are listed and counted; the form of the stored JSON is no difference | `CompareCommandTest::test_s_017_4_1_*` (6 tests) | Passed · 2026-11-30 · auto |
 | S-017.4.2 | negative | Only SELECT queries, every table and the storage folder the same before and after, no outside call, no name, note, reason or punch time; a run that does not exist (also "abc", "2abc" and 0) stops with a clear message and code 1 | `CompareCommandTest::test_s_017_4_2_*` (2 tests) | Passed · 2026-11-30 · auto |
 | S-017.4.3 | happy | What it calculates is what a recompute saves, with an allowance and an adjustment; also checked in each computed case | `CompareCommandTest::test_s_017_4_3_*`, `PayslipTestCase::item()` | Passed · 2026-11-30 · auto |
-| S-017.5 | negative | Given the existing suites, then they pass | full suite: 504 tests (461 at 66a7bd1); the one failure is the date-bound S-10.1, failing at 66a7bd1 too | Passed · 2026-11-30 · auto |
+| S-017.4.4 | edge | An employee with only the new missing_punch mark is not listed and counts as "Label changes only"; real changes and warnings are listed | `CompareCommandTest::test_s_017_4_4_*` | Passed · 2026-11-30 · auto |
+| S-017.4.5 | negative | The output and help say it cannot show what 017 changed on a run computed with 017 | `CompareCommandTest::test_s_017_4_5_*` | Passed · 2026-11-30 · auto |
+| S-017.6 | negative | Recompute and finalize lock the run first and use what they read after; a final or deleted run is refused with a message; a second finalize click changes nothing; an error rolls everything back; compare takes no lock (one session waiting for another needs MySQL) | `RunLockTest` (8 tests) | Passed · 2026-11-30 · auto |
+| S-017.5 | negative | Given the existing suites, then they pass | full suite: 520 tests (461 at 66a7bd1); the one failure is the date-bound S-10.1, failing at 66a7bd1 too | Passed · 2026-11-30 · auto |
 
 ## Owner checks
 

@@ -32,6 +32,38 @@ Code: b659e95 and e49a55a. The commit after e49a55a contains only this result an
 - **Command:** `payroll:compare {run}`.
 - No migration, route, permission, setting or package.
 
+### Amendment 017-1 (code: c67a13d)
+
+**Full suite on c67a13d:** 520 tests, 84,399 assertions, 1 failure: the same date-bound `test_s_10_1_nav_count_and_list` as at 66a7bd1 (461 tests), with the same pattern at line 160. **New tests:** all 59 in `tests/Feature/Payslip` pass (80,123 assertions), and the changed PHP files pass `php -l`. Before any of its code, 27 tests failed (20 failures and 7 errors), including the existing ones that expect the new warnings list, message or last line. Item 3's tests passed at once, because the calculation doesn't change. Example 1.1 still pays **3,010.33**. The numbers elsewhere under Evidence are from e49a55a, except for the before-and-after table and the pay changes.
+
+| Item | Result | Tests |
+|---|---|---|
+| 1 Warnings for SIL or holiday pay left out | Fixed. A row can now have several warnings (`warnings`, a list). 017 was never released, so no stored item uses the old single one. A holiday with an unpaid punch paid nothing before, so only the punch is shown | `StartDateTest::test_s_017_1_8_*` |
+| 2 Locks | Fixed, see below. `payroll_runs` has no `finalized_at`. A stale second click could still change who locked the dates, and when; now it changes nothing | `RunLockTest` (8 tests) |
+| 3 Pay changes | Added and tested without changing the calculation. **0.02 wasn't the largest**: 0.03 and 0.06 are tested too | `StartDateTest::test_s_017_1_9_*` |
+| 4 Start after the cutoff | Fixed. The new message is on all four screens and files; pay stays 300.00 | `StartDateTest::test_s_017_1_2_*` |
+| 5 `payroll:compare` | Fixed. An employee with only the new mark isn't listed, but is counted in `Label changes only`. Someone with other changes is listed, with the mark. The output and help say what it can't show | `CompareCommandTest::test_s_017_4_4_*`, `test_s_017_4_5_*` |
+| 6 CSV notes | Fixed. The note comes after HR's, with the same 18 columns | `RunAndFilesTest::test_s_017_3_3_*` |
+
+**How the lock works.** `PayrollService::lockDraft()` is the first query in the recompute and finalize transactions. It locks the run's row with `FOR UPDATE` and reads it again. It stops if the run is final or deleted, with a clear message and no changes.
+- By default, MySQL uses REPEATABLE READ. A transaction's plain reads all use one snapshot, taken at its **first plain read**. A locking read gets the latest saved row and doesn't take that snapshot. So everything the calculation reads after the lock includes all changes saved while it waited, including another recompute. A plain read before the lock would keep an older snapshot. Nothing calls `computePayroll()` inside another transaction; new code mustn't either.
+- The page's own read of the run comes before the transaction, so it doesn't affect the snapshot. The calculation uses the run from the lock, including its dates.
+- Finalize now sets the run to final and locks its dates together, or does neither. Because this holds several date locks at once, it tries up to 3 times if it hits a deadlock or a lock wait times out.
+- A second recompute waits for the first. If it waits longer than MySQL allows (50 seconds by default), it stops with an ordinary error page and changes nothing.
+- `payroll:compare` uses the same calculation without a lock or a transaction. Changes saved while it runs can mix old and new data, so run it when nobody is editing.
+
+| Path that changes a run or its items | Shares the lock? |
+|---|---|
+| Create and compute, Recompute, Finalize | Yes |
+| Save adjustment | **No, not worse.** As before, a recompute already running can miss a new adjustment: its master record is saved, but the new item only gets it at the next recompute. A save that checked the run just before finalize can also still change the item. Each change has the same end result as at 66a7bd1. **When combining with the separate adjustments (010), consider locking here with `lockDraft()`** |
+| Delete run | **No, not worse.** Deleting the run's row waits for the lock, then the database deletes the items. A recompute that comes later says the run no longer exists. A final run can still be deleted, as today, and its dates stay locked |
+| Database cascades (deleting an employee, or the user who created the run) | No. They work as before |
+| `payroll:compare`, screens and exports | They change nothing and take no lock |
+
+**What SQLite can't show:** one session waiting for another, deadlocks and retries, lock timeouts, MySQL's snapshot, or the real `FOR UPDATE` (the tests put it in as a comment). The tests check the order of the queries, that the calculation uses changes made just after the lock, the final and deleted checks, that an error in recompute or finalize rolls everything back, and that compare takes no lock.
+
+**Known points, left as they are:** an unpaid half-day SIL keeps its present label; a day opened with no times is a missing-punch day; the combined line; the rounding rules; the rate rules. **Not updated yet:** the preview (it still matches e49a55a, without the new warnings).
+
 ### Every place that shows these numbers
 
 | Place | Status |
@@ -149,6 +181,40 @@ From the final full run. **Before** is what the payslip's top section showed wit
 | | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3188.50 | 3188.50 |
 | 1.7 the same, with 72 undertime after the start | before | 14 | 8 | 6 | 552 | 0 | - | 2733.00 | 523.82 | 3120.18 | 3120.18 |
 | | after | 7 | 7 | 0 | 0 | 72 | 0 | 0.00 | 68.33 | 3120.17 | 3120.17 |
+| 1.8 a late start date: SIL 1, ½, ½ and 3 regular holidays | before | 12 | 7 | 3.5 | 0 | 0 | - | 1540.00 | 0.00 | 3960.00 | 5280.00 |
+| | after | 8 | 7 | 1 | 0 | 0 | 0 | 440.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.8 not eligible, unworked holidays | before | 15 | 0 | 15 | 0 | 0 | - | 6600.00 | 0.00 | 0.00 | 0.00 |
+| | after | 8 | 0 | 8 | 0 | 0 | 0 | 3520.00 | 0.00 | 0.00 | 0.00 |
+| 1.8 no start date, SIL and unworked holidays | before | 11 | 0 | 10 | 0 | 0 | - | 4400.00 | 0.00 | 440.00 | 1760.00 |
+| | after | 11 | 0 | 10 | 0 | 0 | 0 | 4400.00 | 0.00 | 440.00 | 1760.00 |
+| 1.9 400 to Nov 10, 440 from Nov 14, one punch | before | 14 | 8 | 6 | 480 | 0 | - | 2400.00 | 400.00 | 3120.00 | 3120.00 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.9 440 to Nov 10, 400 from Nov 14, one punch | before | 14 | 8 | 6 | 480 | 0 | - | 2640.00 | 440.00 | 2760.00 | 2760.00 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 2800.00 | 2800.00 |
+| 1.9 pay_rates 400, rate 440 from Nov 19, one punch | before | 14 | 4 | 10 | 480 | 0 | - | 4000.00 | 400.00 | 1360.00 | 1360.00 |
+| | after | 3 | 3 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 1320.00 | 1320.00 |
+| 1.9 pay_rates 440, rate 400 from Nov 19, one punch | before | 14 | 4 | 10 | 480 | 0 | - | 4400.00 | 440.00 | 1160.00 | 1160.00 |
+| | after | 3 | 3 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 1200.00 | 1200.00 |
+| 1.9 rounding, -0.02 | before | 14 | 8 | 6 | 524 | 25 | - | 2733.00 | 520.97 | 3123.03 | 3123.03 |
+| | after | 7 | 7 | 0 | 2 | 67 | 0 | 0.00 | 65.49 | 3123.01 | 3123.01 |
+| 1.9 rounding, +0.02 | before | 14 | 8 | 6 | 421 | 69 | - | 2733.00 | 465.00 | 3179.00 | 3179.00 |
+| | after | 7 | 7 | 0 | 5 | 5 | 0 | 0.00 | 9.48 | 3179.02 | 3179.02 |
+| 1.9 rounding, three unpaid days | before | 14 | 10 | 4 | 1424 | 399 | - | 3273.60 | 3108.23 | 5075.77 | 5075.77 |
+| | after | 7 | 7 | 0 | 117 | 266 | 0 | 0.00 | 653.00 | 5075.80 | 5075.80 |
+| 1.9 rounding, several rates and six unpaid days | before | 14 | 13 | 1 | 2880 | 0 | - | 455.50 | 2733.06 | 3126.44 | 3126.44 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3126.50 | 3126.50 |
+| 1.9 half SIL, one punch, 7-hour shift | before | 14 | 8 | 6 | 210 | 0 | - | 2640.00 | 192.50 | 3327.50 | 3327.50 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.9 half SIL, one punch, 8-hour shift | before | 14 | 8 | 6 | 240 | 0 | - | 2640.00 | 220.00 | 3300.00 | 3300.00 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.9 half SIL, one punch, 9-hour shift | before | 14 | 8 | 6 | 270 | 0 | - | 2640.00 | 247.50 | 3272.50 | 3272.50 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.9 whole SIL, one punch, 7-hour shift | before | 14 | 8 | 5 | 420 | 0 | - | 2200.00 | 385.00 | 3575.00 | 3575.00 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.9 whole SIL, one punch, 8-hour shift | before | 14 | 8 | 5 | 480 | 0 | - | 2200.00 | 440.00 | 3520.00 | 3520.00 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
+| 1.9 whole SIL, one punch, 9-hour shift | before | 14 | 8 | 5 | 540 | 0 | - | 2200.00 | 495.00 | 3465.00 | 3465.00 |
+| | after | 7 | 7 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 3080.00 | 3080.00 |
 | 2.1 four kinds and all four | before | 15 | 5 | 10 | 74 | 204 | - | 4400.00 | 254.83 | 1945.17 | 1945.17 |
 | | after | 8 | 5 | 3 | 74 | 204 | 0 | 1320.00 | 254.83 | 1945.17 | 1945.17 |
 | 2.1 a morning only | before | 15 | 1 | 14 | 130 | 0 | - | 6160.00 | 119.17 | 320.83 | 320.83 |
@@ -183,21 +249,55 @@ Cases not in the table:
 
 ### Pay changes
 
-Only on dates before the start date **with no payable minutes**. The test amounts use a 440.00 rate unless shown.
+Updated for amendment 017-1. These only affect dates before the start date **with no payable minutes**. The owner has accepted all of them. Amounts use a 440.00 rate unless shown, and can be smaller if pay is already cut off at 0. If several apply, they add up.
 
 | Date before the start | Change | Why |
 |---|---|---|
-| Unworked regular holiday, eligible employee (also on a rest day) | −440.00 | Decided: no holiday pay before the start |
-| Whole-day SIL, without work or with punches that give no pay | −440.00 | Decided: no SIL pay before the start. The SIL still counts against the balance |
-| Half-day SIL, without work or with punches that give no pay | −220.00 | As above |
-| Unpaid punches, shift of 7 required hours | −55.00 | The old pay takes 420 minutes out of a 480-minute day, so it still paid 60 of them |
-| Unpaid punches, shift of 9 required hours | +55.00 | The old pay took 540 minutes out of a 480-minute day |
+| Unworked regular holiday, eligible employee (also on a rest day) | minus that day's rate | No holiday pay before the start. **Warning shown** |
+| Whole or half SIL, no work | minus the day's rate × 1 or 0.5 | No SIL pay before the start. The balance is still used. **Warning shown** |
+| Whole SIL and an unpaid punch, 7/8/9-hour shift | −495.00 / −440.00 / −385.00 | The SIL pay, plus what the unpaid day paid or cost. **Warning shown** |
+| Half SIL and an unpaid punch, 7/8/9-hour shift | −247.50 / −220.00 / −192.50 | The same, for half the shift. **Warning shown** |
+| Unpaid punch, 7-hour or 9-hour shift | −55.00 / +55.00 | The old pay took 420 or 540 minutes out of a 480-minute day |
 | Unpaid punches, late + early above the required minutes (300 + 300) | +110.00 | The old pay took all 600 minutes |
-| Unpaid punches on an 8-hour shift, rounding | **±0.01** | Each total is rounded once. Without the unpaid day, a half-centavo can round the other way. The tests pin +0.01 (late 72 and undertime 408 at 455.50) and **−0.01 (3,120.18 → 3,120.17)**, with 72 undertime minutes on a day **after** the start. Changing this would mean changing the rounding, which the spec rules out |
+| Unpaid punch in a gap between rates (400 until Nov 10, 440 from Nov 14; or swapped) | −40.00 / +40.00 | The day was paid at its own rate and deducted at the item's rate |
+| Unpaid punch, item rate from the old `pay_rates` (400, with 440 from Nov 19; or swapped) | −40.00 / +40.00 | As above |
+| Rounding, one rate: each total is rounded once | ±0.01 and ±0.02 found, and **+0.03** (818.40, three unpaid days) | Leaving out the day moves half-centavos |
+| Rounding, several rates: each day is rounded on its own | 0.01 for each unpaid day: **+0.06** for six (late 72 + undertime 408 at 455.50) | It adds up with each unpaid day |
 
-The last four rows follow from leaving out the day (cases 1.5 and 1.7). They aren't separate decisions.
-- **No pay change:** example 1.1; every worked day before the start, with its allowances, overtime, holiday pay and SIL; special holidays; ineligible employees; rest days (unless also an eligible regular holiday); the night work tested; the rates in 1.6. Days worked doesn't decide any allowance: rice uses each day's payable minutes.
-- Final pay can't go below 0, so if it is already at 0, a change can be smaller than the one shown.
+0.02 was the largest rounding change in the review. The 0.03 and 0.06 cases are larger, and **none of these amounts is a proven limit**.
+
+No other kind of change was found. I compared the old and new calculations for 800 random made-up employees, covering shifts, rates, holidays, rest days, SIL, overtime and unpaid days. Seventeen were skipped because their basic pay is cut off at 0. For the other 783, these kinds explain the change to within 3 centavos. This doesn't prove there are no others. Between b58c2cd5 and c67a13d, the combined hash of their pay amounts, days and minutes is the same (four seeds).
+
+Every changed row in the table above:
+
+| Case | Old final pay | New final pay | Change |
+|---|---|---|---|
+| 1.5 regular holidays, one worked, eligible | 4330.33 | 3890.33 | -440.00 |
+| 1.5 a regular holiday on the unworked rest day | 3450.33 | 3010.33 | -440.00 |
+| 1.5 whole SIL without work | 3450.33 | 3010.33 | -440.00 |
+| 1.5 half SIL without work | 3230.33 | 3010.33 | -220.00 |
+| 1.5 half SIL with one punch | 3230.33 | 3010.33 | -220.00 |
+| 1.5 whole SIL with one punch | 3450.33 | 3010.33 | -440.00 |
+| 1.7 a 7-hour shift, one punch | 3135.00 | 3080.00 | -55.00 |
+| 1.7 a 9-hour shift, one punch | 3025.00 | 3080.00 | +55.00 |
+| 1.7 late 300 and early 300 | 2970.00 | 3080.00 | +110.00 |
+| 1.7 late 72 and undertime 408 at 455.50 | 3188.49 | 3188.50 | +0.01 |
+| 1.7 the same, with 72 undertime after the start | 3120.18 | 3120.17 | -0.01 |
+| 1.8 a late start date: SIL 1, ½, ½ and 3 regular holidays | 5280.00 | 3080.00 | -2200.00 |
+| 1.9 400 to Nov 10, 440 from Nov 14, one punch | 3120.00 | 3080.00 | -40.00 |
+| 1.9 440 to Nov 10, 400 from Nov 14, one punch | 2760.00 | 2800.00 | +40.00 |
+| 1.9 pay_rates 400, rate 440 from Nov 19, one punch | 1360.00 | 1320.00 | -40.00 |
+| 1.9 pay_rates 440, rate 400 from Nov 19, one punch | 1160.00 | 1200.00 | +40.00 |
+| 1.9 rounding, -0.02 | 3123.03 | 3123.01 | -0.02 |
+| 1.9 rounding, +0.02 | 3179.00 | 3179.02 | +0.02 |
+| 1.9 rounding, three unpaid days | 5075.77 | 5075.80 | +0.03 |
+| 1.9 rounding, several rates and six unpaid days | 3126.44 | 3126.50 | +0.06 |
+| 1.9 half SIL, one punch, 7-hour shift | 3327.50 | 3080.00 | -247.50 |
+| 1.9 half SIL, one punch, 8-hour shift | 3300.00 | 3080.00 | -220.00 |
+| 1.9 half SIL, one punch, 9-hour shift | 3272.50 | 3080.00 | -192.50 |
+| 1.9 whole SIL, one punch, 7-hour shift | 3575.00 | 3080.00 | -495.00 |
+| 1.9 whole SIL, one punch, 8-hour shift | 3520.00 | 3080.00 | -440.00 |
+| 1.9 whole SIL, one punch, 9-hour shift | 3465.00 | 3080.00 | -385.00 |
 
 ### `git diff 66a7bd1 --stat`
 
@@ -239,7 +339,7 @@ Added slice 017 (S-017.1 to S-017.4, plus the full-suite row S-017.5) and two ow
 None of these changes pay beyond the table above.
 
 1. **Approved overtime on a date before the start with no payable minutes is still paid.** The spec doesn't take it away, and real work must be paid. The `Before start` row therefore shows the overtime minutes, and the payslip lists their amount. The warning says `Approved overtime before start date (Nov 18). Check the start date.` Rest-day overtime stays unpaid, as today.
-2. **A start after the whole cutoff leaves fixed allowances, deductions and adjustments as today.** Case 1.2 says "without pay". I took that as pay for days, because removing a fixed allowance is a pay change nobody decided. With a 500.00 allowance and 200.00 of SSS, pay stays 300.00. **Please confirm this one.**
+2. **A start after the whole cutoff leaves fixed allowances, deductions and adjustments as today.** Case 1.2 says "without pay". I took that as pay for days, because removing a fixed allowance is a pay change nobody decided. With a 500.00 allowance and 200.00 of SSS, pay stays 300.00. **The owner has accepted this.** The message is the one in amendment 017-1, item 4.
 3. **Missing punch:** time in and time out are always needed. Both lunch punches are needed when the shift saved on that attendance day has a lunch, as in the attendance rules. A day HR opened with no times also counts as missing punches.
 4. **Days with no payable minutes that keep the present label (`Absent`, with minutes under Late/UT).** These are the cases to report, where every needed punch is there:
    - a day computed with no shift that has both a time in and a time out;
@@ -289,11 +389,43 @@ Update the stories, preview and result. Run your tests and then the full suite, 
 - **Display changes on release, with no recompute:** old payslips, the list, the print view and the CSV show the split for every item whose rows add up, **including final ones**. Remaining undertime moves from Tardiness to Undertime, and missing-punch days get their own name. Other items keep their present lines. Anyone who reads the CSV's Late/Early columns by name will see different values on old runs too.
 - **Stored data:** release changes no stored item. Final runs can't be recomputed, so their stored pay and numbers stay the same.
 - **What Recompute changes in existing drafts:** required, worked and absent days, the absence deduction, minutes and rows before each start date, plus the pay changes listed above. As today, it also picks up changes since the draft in attendance, rates, SIL, holidays, benefits, adjustments and who is active. `payroll:compare` shows all of these together and can't tell you which change caused a difference.
-- **Check the start dates.** The March 31 migration gave each existing employee a status row from the day they were added to the app, which may not be their hire date. It only matters for cutoffs that include or come before that date. **A first active row dated too late drops unworked regular-holiday and SIL pay before it, with no warning if there are no punches, overtime or work.** The compare output shows the change.
-- **After release, in this order:**
-  1. Run `php artisan payroll:compare <run id>` on the chosen draft. It's read-only.
-  2. Review every difference, above all final pay and employees on one side only, **before anyone recomputes**.
-  3. HR corrects any wrong start dates or punches. Run the compare again.
-  4. HR has the draft recomputed (only the CEO account can). HR reviews the pay and warnings before finalizing.
-- **Reverting:** revert e49a55a and b659e95. There's no migration to undo, but the deploy still needs approval. Items saved with the new code keep their numbers and new rows, and the old page shows a `before_start` row as `Regular` with the daily rate and 0.00. Recompute drafts after a revert, and review the pay first. Runs finalized in between keep their pay but show that label.
+- **Check the start dates.** The March 31 migration gave each existing employee a status row from the day they were added to the app, which may not be their hire date. It only matters for cutoffs that include or come before that date. **A first active row dated too late removes unworked regular-holiday and SIL pay before it.** Each of those dates now has a warning. For a draft computed before 017, the compare output also shows the change.
+- **Merging with 010:** 010 goes live first. Both change PayrollController, PayrollService, and the payslip and show views, so test the combined code before release. Keep `lockDraft()` as each transaction's first query.
+- **Release steps, in order:**
+  1. **Before the push,** the deployer makes a protected copy of the items of draft runs 153–157, with their daily rows, on the server. It's readable only by root and **never leaves the server**. Set `APP` to the app folder from the saved deploy procedure, then run this exact command. If it works, it prints only the row count, file size and checksum. If it fails, it removes its file and prints `Copy failed and was removed. Do not push.`
+
+```bash
+sudo APP="${APP:?set APP to the app folder in the saved deploy procedure}" bash -s <<'ROOT'
+set -Eeuo pipefail
+umask 077
+DIR=/root/likha-hr-017
+install -d -o root -g root -m 700 "$DIR"
+OUT="$DIR/payroll_items-runs-153-157-$(date +%Y%m%d-%H%M%S).ndjson.gz"
+trap 'rm -f "$OUT"; echo "Copy failed and was removed. Do not push." >&2' ERR
+cd "$APP"
+runuser -u "$(stat -c %U storage/logs)" -- php -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$db = $app->make("db")->connection();
+if ($db->getDriverName() === "mysql") { $db->unprepared("START TRANSACTION READ ONLY"); }
+$rows = $db->table("payroll_items")->whereIn("payroll_run_id", [153, 154, 155, 156, 157])->orderBy("id")->cursor();
+foreach ($rows as $row) { echo json_encode($row, JSON_THROW_ON_ERROR), PHP_EOL; }
+' 2>/dev/null | gzip -c > "$OUT"
+chmod 400 "$OUT"
+gzip -t "$OUT"
+ROWS=$(gzip -dc "$OUT" | wc -l)
+test "$ROWS" -gt 0
+echo "rows=$ROWS bytes=$(stat -c %s "$OUT") sha256=$(sha256sum "$OUT" | cut -d" " -f1)"
+ROOT
+```
+
+     The checks in the command include `gzip -t`. Write down the line it prints. It only reads the database: the app's own connection starts a read-only transaction. The app's user runs PHP, so no password is handled or printed, and no app file becomes owned by root. This text was tested on a made-up SQLite database, replacing only what needs a Linux root user (`sudo`, the owner, `runuser` and the folder). It copied only the runs listed, and both failures tested removed the file. It hasn't been run with MySQL, real root permissions or on the server.
+  2. Push or deploy only after approval.
+  3. **After the release, nobody creates, recomputes or finalizes a run** until step 5's review is done.
+  4. Run `php artisan payroll:compare <run id>` on the chosen draft, which was **computed before 017**. It's read-only. On a run computed with 017, it can't show what 017 changed.
+  5. Review every difference, especially final pay, warnings and employees on only one side.
+  6. HR corrects any wrong start dates or punches. Run the compare again and review it.
+  7. HR has the draft recomputed (only the CEO account can), then reviews the pay and warnings before finalizing.
+- **Reverting:** revert c67a13d, e49a55a and b659e95. This also removes the locks. There's no migration to undo, but the deploy still needs approval. Items saved with the new code keep their numbers and new rows, and the old page shows a `before_start` row as `Regular` with the daily rate and 0.00. Recompute drafts after a revert, and review the pay first. Runs finalized in between keep their pay but show that label.
 - **Not verified:** real data, MySQL and a real `payroll:compare` run. Tests use SQLite, and one imitates how MySQL stores JSON. Also not checked: the real Bootstrap styles, printing on paper (the warning makes the Type column wider), narrow screens, and speed on a large run. The calculation adds one query per employee, plus one for each unpaid day with both a time in and a time out. I also haven't checked whether real start dates are right.

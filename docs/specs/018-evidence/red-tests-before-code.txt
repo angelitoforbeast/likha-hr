@@ -1,0 +1,119 @@
+php vendor/bin/phpunit tests/Feature/HolidayOt at d5c4d2f's code, with only the new tests added (before any 018 code), 2026-12-14:
+
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.16
+Configuration: C:\mira\mira\projects\likha-hr-wt018\phpunit.xml
+
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+F  Backfilled 0 adjustment(s) into payroll_adjustments.
+.  Backfilled 0 adjustment(s) into payroll_adjustments.
+F                                                     13 / 13 (100%)
+
+Time: 00:03.831, Memory: 48.00 MB
+
+There were 12 failures:
+
+1) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_1_regular_holiday
+2026-11-19 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:23
+
+2) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_2_special_day
+2026-11-20 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:46
+
+3) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_3_ordinary_day
+2026-11-18 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:66
+
+4) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_4_not_eligible
+2026-11-19 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:86
+
+5) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_5_rate_change
+2026-11-18 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:106
+
+6) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_5_half_day
+2026-11-19 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:124
+
+7) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_5_before_start
+2026-11-12 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:143
+
+8) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_5_rest_day_holiday
+2026-11-23 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:163
+
+9) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_5_overnight
+2026-11-18 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:202
+
+10) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_6_mixed_cutoff
+2026-11-18 has no multiplier
+Failed asserting that an array has the key 'ot_multiplier'.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtTestCase.php:97
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:218
+
+11) Tests\Feature\HolidayOt\HolidayOtScreensTest::test_s_018_2_1_every_place_agrees
+Failed asserting that 302.34 matches expected 411.19.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtScreensTest.php:55
+
+12) Tests\Feature\HolidayOt\HolidayOtScreensTest::test_s_018_2_2_compare
+Failed asserting that 'Payroll run 2 (draft), 2026-11-11 to 2026-11-25: stored -> calculated. Nothing is written.\n
+On a run computed with 017, this compares the same rule with itself and can't show what 017 changed. It can only show that on a draft computed before 017.\n
+Employees on one side only are counted, with 0.00 on the other side.\n
+Compared: 3. Different final pay: 0. Total pay difference (calculated - stored): 0.00. Label changes only: 0' [ASCII](length: 423) contains "Employee 5
+  ot_pay: 403.12 -> 547.45
+  gross_pay: 2983.12 -> 3127.45
+  final_pay: 3821.62 -> 3965.95
+  daily_breakdown 2026-11-19 ot_amount: 100.78 -> 209.63
+  daily_breakdown 2026-11-20 ot_amount: 100.78 -> 136.26
+  daily_breakdown 2026-11-19 ot_multiplier: 1.25 -> 2.6
+  daily_breakdown 2026-11-20 ot_multiplier: 1.25 -> 1.69
+" [ASCII](length: 329).
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtScreensTest.php:139
+
+FAILURES!
+Tests: 13, Assertions: 1003, Failures: 12.

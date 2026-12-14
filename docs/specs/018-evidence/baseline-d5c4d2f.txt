@@ -1,0 +1,16 @@
+Full suite at d5c4d2f (before any 018 code), 2026-12-14, run per folder with C:\tools\likha-prun.sh (12 processes, SQLite in memory as phpunit.xml):
+tests_Feature_Adjustments: OK (18 tests, 413 assertions)
+tests_Feature_Approvals: Tests: 257, Assertions: 2555, Failures: 1.
+tests_Feature_Biometrics: OK (58 tests, 776 assertions)
+tests_Feature_ExampleTest.php: OK (1 test, 2 assertions)
+tests_Feature_HalfSil: OK (22 tests, 145 assertions)
+tests_Feature_Import: OK (39 tests, 193 assertions)
+tests_Feature_Overnight: OK (35 tests, 262 assertions)
+tests_Feature_Payslip: OK (76 tests, 110815 assertions)
+tests_Feature_Rates: OK (27 tests, 166 assertions)
+tests_Feature_ScheduleFeed: OK (21 tests, 176 assertions)
+tests_Unit: OK (1 test, 1 assertion)
+
+units: 11  nonzero: 1
+tests total: 555
+1) Tests\Feature\Approvals\ApprovalsPageTest::test_s_10_1_nav_count_and_list

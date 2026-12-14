@@ -1,0 +1,64 @@
+Tests added or changed after the first code, run against d5c4d2f's code (app/ and resources/ set back to d5c4d2f, then restored), 2026-12-14:
+
+### php vendor/bin/phpunit tests/Feature/HolidayOt/HolidayOtPayTest.php --filter "sil_row_keeps"
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.16
+Configuration: C:\mira\mira\projects\likha-hr-wt018\phpunit.xml
+
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+F                                                                   1 / 1 (100%)
+
+Time: 00:00.670, Memory: 42.00 MB
+
+There was 1 failure:
+
+1) Tests\Feature\HolidayOt\HolidayOtPayTest::test_s_018_1_5_sil_row_keeps_the_overtime
+Failed asserting that 201.56 matches expected 310.41.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\HolidayOt\HolidayOtPayTest.php:157
+
+FAILURES!
+Tests: 1, Assertions: 81, Failures: 1.
+### php vendor/bin/phpunit tests/Feature/Payslip/CombinedPayTest.php --filter "seed 1"
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.16
+Configuration: C:\mira\mira\projects\likha-hr-wt018\phpunit.xml
+
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+F                                                                   1 / 1 (100%)
+
+Time: 00:17.323, Memory: 56.00 MB
+
+There was 1 failure:
+
+1) Tests\Feature\Payslip\CombinedPayTest::test_s_017_8_1_combined_pay with data set "seed 1" (1)
+seed 1, employee 5: 2026-11-12 multiplier
+Failed asserting that false is identical to true.
+
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\Payslip\CombinedPayTest.php:107
+
+FAILURES!
+Tests: 1, Assertions: 2580, Failures: 1.
+### php vendor/bin/phpunit tests/Feature/Payslip/DeductedMinutesTest.php --filter "test_s_017_2_3_other_days"
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.16
+Configuration: C:\mira\mira\projects\likha-hr-wt018\phpunit.xml
+
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+E                                                                   1 / 1 (100%)
+
+Time: 00:00.780, Memory: 42.00 MB
+
+There was 1 error:
+
+1) Tests\Feature\Payslip\DeductedMinutesTest::test_s_017_2_3_other_days
+ErrorException: Undefined array key "ot_multiplier"
+
+C:\mira\mira\projects\likha-hr-wt018\vendor\laravel\framework\src\Illuminate\Foundation\Bootstrap\HandleExceptions.php:255
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\Payslip\DeductedMinutesTest.php:195
+
+ERRORS!
+Tests: 1, Assertions: 56, Errors: 1.

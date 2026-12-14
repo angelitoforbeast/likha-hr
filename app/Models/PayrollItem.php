@@ -112,4 +112,47 @@ class PayrollItem extends Model
             'amount' => PayrollAdjustment::centsToFloat($cents),
         ]];
     }
+
+    /**
+     * The OT multiplier of a day row stored before spec 018, which has no ot_multiplier: all
+     * approved overtime was paid at 1.25 then.
+     */
+    public const OLD_OT_MULTIPLIER = 1.25;
+
+    /**
+     * The days with paid overtime, each with the multiplier it was paid at (spec 018). An old
+     * row without one gets OLD_OT_MULTIPLIER, what it was paid at.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function overtimeDays(): array
+    {
+        $rows = is_array($this->daily_breakdown) ? array_filter($this->daily_breakdown, 'is_array') : [];
+        $days = array_filter($rows, fn ($row) => (int) ($row['ot'] ?? 0) > 0 && (float) ($row['ot_amount'] ?? 0) > 0);
+
+        return array_values(array_map(
+            fn ($row) => ['ot_multiplier' => (float) ($row['ot_multiplier'] ?? self::OLD_OT_MULTIPLIER)] + $row,
+            $days
+        ));
+    }
+
+    /**
+     * The overtime multipliers used, lowest first, for the payslip's summary line. With no day
+     * rows to read (a very old item), the one rate of that time.
+     *
+     * @return float[]
+     */
+    public function overtimeMultipliers(): array
+    {
+        $multipliers = array_values(array_unique(array_column($this->overtimeDays(), 'ot_multiplier'), SORT_REGULAR));
+        sort($multipliers);
+
+        return $multipliers ?: [self::OLD_OT_MULTIPLIER];
+    }
+
+    /** A multiplier as the payslip writes it: 1.25, 2.6, 1.69. */
+    public static function multiplierText(float $multiplier): string
+    {
+        return rtrim(rtrim(number_format($multiplier, 4, '.', ''), '0'), '.');
+    }
 }

@@ -31,9 +31,15 @@ class PayrollService
     protected int $standardMinutesPerDay = 480;
 
     /**
-     * OT pay multiplier (1.25 = 125% of hourly rate). Prepared but not used by default.
+     * OT pay multiplier on an ordinary day (1.25 = 125% of hourly rate).
      */
     protected float $otMultiplier = 1.25;
+
+    /**
+     * Spec 018: OT on a holiday is the holiday's worked rate × this (regular 2.00 × 1.30 = 2.6,
+     * special 1.30 × 1.30 = 1.69), for an employee who is holiday-eligible on that date.
+     */
+    protected float $holidayOtFactor = 1.30;
 
     /**
      * Whether OT computation is enabled. Default: false.
@@ -269,17 +275,19 @@ class PayrollService
                 // day (none on a rest day).
                 $dayOtMinutes = $isRestDay ? 0 : (int) ($day->approved_overtime_minutes ?? 0);
                 $dayOtRate = null;
+                $dayOtMultiplier = null;
                 $dayOtAmount = 0.0;
                 if ($this->otEnabled && $dayOtMinutes > 0) {
                     $dayOtRate = EmployeeRate::getActiveRate($employee->id, $dateStr) ?? $dailyRate;
-                    $dayOtAmount = $this->computeOtPay($dayOtMinutes, $dayOtRate);
+                    $dayOtMultiplier = $this->otMultiplierFor($holiday, $isHolidayEligibleForDay, true);
+                    $dayOtAmount = $this->computeOtPay($dayOtMinutes, $dayOtRate, $dayOtMultiplier);
                     $otPay += $dayOtAmount;
                     $totalOvertimeMinutes += $dayOtMinutes;
                 }
                 $hasPunches = $day->time_in || $day->lunch_out || $day->lunch_in || $day->time_out;
                 $startText = Carbon::parse($startDate)->format('M d');
 
-                $row = array_merge($this->beforeStartRow($dateStr), [
+                $row = $this->withOtMultiplier(array_merge($this->beforeStartRow($dateStr), [
                     'time_in'    => $day->time_in ? $day->time_in->format('H:i') : null,
                     'lunch_out'  => $day->lunch_out ? $day->lunch_out->format('H:i') : null,
                     'lunch_in'   => $day->lunch_in ? $day->lunch_in->format('H:i') : null,
@@ -287,7 +295,7 @@ class PayrollService
                     'ot'         => $dayOtMinutes,
                     'ot_rate'    => $dayOtRate,
                     'ot_amount'  => $dayOtAmount,
-                ]);
+                ]), $dayOtMultiplier);
                 if ($dayOtMinutes > 0) {
                     $row['warnings'][] = "Approved overtime before start date ({$startText}). Check the start date.";
                 } elseif ($hasPunches) {
@@ -348,11 +356,14 @@ class PayrollService
 
             // Accumulate OT pay using THIS day's active rate so a rate change
             // mid-cutoff pays the OT that follows it at the correct hourly rate.
+            // Spec 018: and at the multiplier of the date (a holiday's, see otMultiplierFor).
             $dayOtAmount = 0.0;
             $dayOtRate = null;
+            $dayOtMultiplier = null;
             if ($this->otEnabled && $dayOtMinutes > 0) {
                 $dayOtRate = EmployeeRate::getActiveRate($employee->id, $dateStr) ?? $dailyRate;
-                $dayOtAmount = $this->computeOtPay($dayOtMinutes, $dayOtRate);
+                $dayOtMultiplier = $this->otMultiplierFor($holiday, $isHolidayEligibleForDay, isset($workedBeforeStart[$dateStr]));
+                $dayOtAmount = $this->computeOtPay($dayOtMinutes, $dayOtRate, $dayOtMultiplier);
                 $otPay += $dayOtAmount;
             }
 
@@ -430,7 +441,7 @@ class PayrollService
             if ($halfSilWorkShare !== null) {
                 // One breakdown row for the date: the punches, the minutes counted against the
                 // worked half, and the whole amount paid for the day (worked half + SIL half).
-                $dailyBreakdown[] = [
+                $dailyBreakdown[] = $this->withOtMultiplier([
                     'date'       => $dateStr,
                     'type'       => 'sil',
                     'status'     => $halfSil->label(),
@@ -452,7 +463,7 @@ class PayrollService
                         - $this->computeMinuteBasedAmount($dayLate, $dayRate)
                         - $this->computeMinuteBasedAmount($dayUndertime, $dayRate), 2),
                     'sil_reason' => $halfSil->reason,
-                ];
+                ], $dayOtMultiplier);
                 continue;
             }
 
@@ -484,7 +495,7 @@ class PayrollService
                 ];
             }
 
-            $row = [
+            $row = $this->withOtMultiplier([
                 'date'       => $dateStr,
                 'type'       => $dayType,
                 'status'     => $day->status ?? 'Present',
@@ -502,7 +513,7 @@ class PayrollService
                 'ot_rate'    => $dayOtRate,      // per-day rate used for OT pay (null if no OT)
                 'ot_amount'  => $dayOtAmount,    // per-day OT pay amount
                 'amount'     => $breakdownAmount,
-            ];
+            ], $dayOtMultiplier);
             if (!$isHolidayDay && $dayPayable <= 0) {
                 // Says why nothing is paid (spec 017); the minutes are deducted the same way.
                 $row['missing_punch'] = $this->lacksNeededPunch($day);
@@ -546,8 +557,13 @@ class PayrollService
                 $deducted = isset($prior['missing_punch'])
                     ? array_intersect_key($prior, array_flip(['late', 'early', 'undertime', 'missing_punch']))
                     : [];
+                // Overtime paid on the date stays on its row (spec 018), so the rows add up to the
+                // OT pay and the payslip lists it at its multiplier. Its amount does not change.
+                $overtime = (float) ($prior['ot_amount'] ?? 0) > 0
+                    ? array_intersect_key($prior, array_flip(['ot', 'ot_rate', 'ot_multiplier', 'ot_amount']))
+                    : [];
                 $dailyBreakdown = array_values(array_filter($dailyBreakdown, fn ($b) => ($b['date'] ?? '') !== $dStr));
-                $dailyBreakdown[] = $deducted + [
+                $dailyBreakdown[] = $deducted + $overtime + [
                     'date'   => $dStr, 'type' => 'sil', 'status' => $silApp->label(),
                     'sil_days' => $silDays,
                     'time_in' => null, 'lunch_out' => null, 'lunch_in' => null, 'time_out' => null,
@@ -1036,15 +1052,45 @@ class PayrollService
     }
 
     /**
-     * Compute OT pay. Prepared but disabled by default.
-     * Formula: (ot_minutes / 60 / 8) × daily_rate × ot_multiplier
+     * The OT multiplier of a date (spec 018), the one place that chooses it: on a holiday the
+     * employee is eligible for on that date, the holiday's worked rate × the holiday-OT factor
+     * (regular 2.6, special 1.69); on any other date, and on any date before the start date
+     * (spec 017: no holiday applies before it), 1.25.
      */
-    protected function computeOtPay(int $otMinutes, float $dailyRate): float
+    protected function otMultiplierFor(?Holiday $holiday, bool $isHolidayEligible, bool $beforeStart): float
+    {
+        if (!$holiday || !$isHolidayEligible || $beforeStart) {
+            return $this->otMultiplier;
+        }
+        $workedRate = $holiday->type === Holiday::TYPE_REGULAR ? $this->regularHolidayWorkedRate : $this->specialHolidayWorkedRate;
+
+        return round($workedRate * $this->holidayOtFactor, 4);
+    }
+
+    /**
+     * The day row with the multiplier its overtime was paid at, after its OT rate (spec 018). A
+     * row without paid overtime gets no key, so it is stored exactly as before.
+     */
+    protected function withOtMultiplier(array $row, ?float $multiplier): array
+    {
+        if ($multiplier === null) {
+            return $row;
+        }
+        $at = array_search('ot_rate', array_keys($row), true) + 1;
+
+        return array_slice($row, 0, $at, true) + ['ot_multiplier' => $multiplier] + array_slice($row, $at, null, true);
+    }
+
+    /**
+     * Compute OT pay.
+     * Formula: (ot_minutes / 60 / 8) × daily_rate × the day's OT multiplier
+     */
+    protected function computeOtPay(int $otMinutes, float $dailyRate, float $multiplier): float
     {
         if ($otMinutes <= 0 || $dailyRate <= 0) {
             return 0;
         }
 
-        return round(($otMinutes / 60 / $this->standardHoursPerDay) * $dailyRate * $this->otMultiplier, 2);
+        return round(($otMinutes / 60 / $this->standardHoursPerDay) * $dailyRate * $multiplier, 2);
     }
 }

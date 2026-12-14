@@ -67,7 +67,7 @@ class HolidayOtPayTest extends HolidayOtTestCase
         $this->assertEquals(self::OT_ORDINARY, (float) $item->ot_pay);
         $this->assertSame($old['final_pay'], $this->newValues($this->hw)['final_pay']);
         $this->assertEquals(1.25, $this->row($item, self::ORDINARY)['ot_multiplier']);
-        $this->assertNull($this->row($item, self::REGULAR)['ot_multiplier'], 'no overtime, no multiplier');
+        $this->assertArrayNotHasKey('ot_multiplier', $this->row($item, self::REGULAR), 'no overtime, no multiplier');
         $this->assertSame([
             'Overtime Pay (1.00h approved × 1.25) +₱100.78',
             '↪ Nov 23: 1.00h × ₱645.00 × 1.25 +₱100.78',
@@ -124,6 +124,54 @@ class HolidayOtPayTest extends HolidayOtTestCase
         [, $item] = $this->assertOnlyOvertimeMoved($this->hw, [self::REGULAR => self::OT_REGULAR, self::SPECIAL => self::OT_SPECIAL]);
         $this->assertSame(240, $this->row($item, self::REGULAR)['work_mins']);
         $this->assertEquals(322.50, $this->row($item, self::REGULAR)['amount'], 'the worked half is paid as before');
+    }
+
+    #[TestDox('S-018.1.5 a SIL row that replaces a day with OT keeps that OT, so the rows add up to ot_pay')]
+    public function test_s_018_1_5_sil_row_keeps_the_overtime(): void
+    {
+        $this->holiday(self::REGULAR, 'regular');
+        // Half a day worked on the holiday with half a day of SIL, and a whole SIL over a day without payable minutes.
+        $this->sil($this->hw, self::REGULAR, 0.5);
+        $this->storedDay($this->hw, self::REGULAR, ['08:00', null, null, '12:00'], 240, 0, 240, $this->lateLunch);
+        $this->approveOvertime($this->hw, self::REGULAR, 60);
+        $this->sil($this->hw, self::ORDINARY);
+        $this->storedDay($this->hw, self::ORDINARY, ['08:00', null, null, null], 0, 0, 0, $this->lateLunch);
+        $this->approveOvertime($this->hw, self::ORDINARY, 60);
+
+        $old = $this->oldValues($this->hw);
+        $item = $this->item($this->hw);
+        $new = $this->newValues($this->hw);
+        foreach (array_keys($old) as $field) {
+            if (!in_array($field, ['ot_pay', 'gross_pay', 'final_pay', 'daily_breakdown'], true)) {
+                $this->assertSame(json_encode($old[$field]), json_encode($new[$field]), "{$field} changed");
+            }
+        }
+        // Before 018 both were paid at 1.25, and neither row showed it.
+        $this->assertEquals(2 * self::OT_ORDINARY, $old['ot_pay']);
+        foreach ([self::REGULAR, self::ORDINARY] as $date) {
+            $before = collect($old['daily_breakdown'])->firstWhere('date', $date);
+            $this->assertSame(['sil', 0], [$before['type'], $before['ot']]);
+            $this->assertArrayNotHasKey('ot_amount', $before);
+        }
+
+        $this->assertEquals(310.41, (float) $item->ot_pay);
+        $this->assertEquals(round($old['final_pay'] + self::OT_REGULAR - self::OT_ORDINARY, 2), (float) $item->final_pay);
+        foreach ([self::REGULAR => [2.6, self::OT_REGULAR], self::ORDINARY => [1.25, self::OT_ORDINARY]] as $date => [$multiplier, $amount]) {
+            $row = collect($new['daily_breakdown'])->firstWhere('date', $date); // as calculated, like the old values
+            $before = collect($old['daily_breakdown'])->firstWhere('date', $date);
+            $this->assertSame('sil', $row['type']);
+            $this->assertEquals([60, 645.00, $multiplier, $amount], [$row['ot'], $row['ot_rate'], $row['ot_multiplier'], $row['ot_amount']]);
+            $withoutOvertime = array_diff_key($row, ['ot_rate' => 1, 'ot_multiplier' => 1, 'ot_amount' => 1]);
+            $withoutOvertime['ot'] = 0;
+            ksort($withoutOvertime);
+            ksort($before);
+            $this->assertSame($before, $withoutOvertime, "{$date}: only the overtime is added");
+        }
+        $this->assertSame([
+            'Overtime Pay (2.00h approved, × 1.25 and 2.6 by day) +₱310.41',
+            '↪ Nov 19: 1.00h × ₱645.00 × 2.6 +₱209.63',
+            '↪ Nov 23: 1.00h × ₱645.00 × 1.25 +₱100.78',
+        ], $this->overtimeLines($item));
     }
 
     #[TestDox('S-018.1.5 OT on a holiday before the start date keeps 1.25, worked or not')]

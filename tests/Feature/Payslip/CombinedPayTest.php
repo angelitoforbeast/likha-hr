@@ -11,6 +11,7 @@ use App\Services\PayrollService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use Tests\Feature\HolidayOt\PayrollServiceBefore018;
 
 /**
  * S-017.8: the pay of 010 and 017 together, for 800 made-up employees (4 seeds of 200) with
@@ -41,7 +42,9 @@ class CombinedPayTest extends PayslipTestCase
     {
         $this->makeEmployees($seed, 200);
 
-        $combined = $this->models((new PayrollService())->calculateRun($this->nov));
+        // (a) and (b) check the combined calculation as it was before spec 018 (d5c4d2f); (c)
+        // checks that 018 changed only the holiday overtime.
+        $combined = $this->models((new PayrollServiceBefore018())->calculateRun($this->nov));
         $only010 = $this->itemsOf010();
         $this->assertGreaterThan(150, $combined->count());
         $this->assertSame($only010->keys()->sort()->values()->all(), $combined->keys()->sort()->values()->all());
@@ -79,6 +82,57 @@ class CombinedPayTest extends PayslipTestCase
         $this->assertLessThan(10, $floored);
         $this->assertCount(self::ADJUSTMENT_KINDS, $kinds);
 
+        /* (c) spec 018: only the overtime on a holiday the employee is eligible for, from the start date and not on a rest day */
+        $present = $this->models((new PayrollService())->calculateRun($this->nov));
+        $this->assertSame($combined->keys()->all(), $present->keys()->all());
+        $holidayOt = 0;
+        $carried = 0;
+        foreach ($present as $id => $new) {
+            $old = $combined[$id];
+            $name = "seed {$seed}, employee {$id}";
+            $expected = $this->holidayOtChange($id, (float) $old->daily_rate);
+            $holidayOt += $expected ? 1 : 0;
+            foreach (array_diff($new->getFillable(), ['ot_pay', 'gross_pay', 'final_pay', 'daily_breakdown']) as $field) {
+                $this->assertSame(json_encode($old->{$field}), json_encode($new->{$field}), "{$name}: {$field} (018)");
+            }
+            $difference = array_sum(array_column($expected, 'cents'));
+            foreach (['ot_pay', 'gross_pay', 'final_pay'] as $field) {
+                $this->assertSame($this->cents($old->{$field}) + $difference, $this->cents($new->{$field}), "{$name}: {$field} (018)");
+            }
+            $matched = [];
+            $rowCents = 0;
+            foreach ($new->daily_breakdown as $i => $row) {
+                $before = $old->daily_breakdown[$i];
+                $multiplier = $row['ot_multiplier'] ?? null;
+                $this->assertSame(($row['ot_rate'] ?? null) !== null, $multiplier !== null, "{$name}: {$row['date']} multiplier");
+                $rowCents += $this->cents($row['ot_amount'] ?? 0);
+                if ($multiplier !== null) {
+                    $holiday = $expected[$row['date']] ?? null;
+                    $this->assertEquals($holiday['multiplier'] ?? 1.25, $multiplier, "{$name}: {$row['date']} multiplier");
+                    $atOldRate = $this->cents(round(($row['ot'] / 60 / 8) * $row['ot_rate'] * 1.25, 2));
+                    $this->assertSame($atOldRate + ($holiday['cents'] ?? 0), $this->cents($row['ot_amount']), "{$name}: {$row['date']} ot_amount");
+                    if ($holiday) {
+                        $matched[] = $row['date'];
+                    }
+                    if (array_key_exists('ot_amount', $before)) {
+                        // The same row: only the amount moves.
+                        $this->assertSame($atOldRate, $this->cents($before['ot_amount']), "{$name}: {$row['date']} old ot_amount");
+                        unset($row['ot_multiplier'], $row['ot_amount'], $before['ot_amount']);
+                    } else {
+                        // A SIL row that replaced the day's row now keeps the day's overtime.
+                        $this->assertSame(['sil', 0], [$before['type'], $before['ot']], "{$name}: {$row['date']}");
+                        unset($row['ot'], $row['ot_rate'], $row['ot_multiplier'], $row['ot_amount'], $before['ot']);
+                        $carried++;
+                    }
+                }
+                $this->assertSame($before, $row, "{$name}: {$row['date']} (018)");
+            }
+            $this->assertSame($this->cents($new->ot_pay), $rowCents, "{$name}: ot_pay is the sum of the day amounts");
+            $this->assertSame(array_keys($expected), $matched, "{$name}: each holiday OT day once");
+        }
+        $this->assertGreaterThan(5, $holidayOt, 'holiday overtime is exercised');
+        $this->assertGreaterThan(0, $carried, 'a SIL row over a day with overtime is exercised');
+
         /* (b) 017 alone: one adjustment per employee, with the same total */
         $lines = DB::table('payroll_adjustments')->count();
         DB::table('payroll_adjustments')->delete();
@@ -114,6 +168,34 @@ class CombinedPayTest extends PayslipTestCase
     private function cents(mixed $amount): int
     {
         return PayrollAdjustment::toCents($amount);
+    }
+
+    /**
+     * Spec 018, worked out on its own: date => its multiplier and how much its overtime
+     * changes, in centavos. A regular holiday 2.6 and a special day 1.69 instead of 1.25, when
+     * the employee is eligible on it, it is not a rest day, and it is not before the start date.
+     *
+     * @return array<string, array{multiplier: float, cents: int}>
+     */
+    private function holidayOtChange(int $id, float $itemRate): array
+    {
+        $employee = Employee::find($id);
+        $multipliers = ['2026-11-12' => 2.6, '2026-11-13' => 1.69, '2026-11-23' => 2.6];
+        $changes = [];
+        foreach (DB::table('attendance_days')->where('employee_id', $id)->where('approved_overtime_minutes', '>', 0)->get() as $day) {
+            $date = substr($day->work_date, 0, 10);
+            if (!isset($multipliers[$date]) || $date < $this->made[$id]['start'] || $employee->isDayOff($date) || !$employee->isHolidayEligibleForDate($date)) {
+                continue;
+            }
+            $rate = EmployeeRate::getActiveRate($id, $date) ?? $itemRate;
+            $hours = $day->approved_overtime_minutes / 60 / 8;
+            $changes[$date] = [
+                'multiplier' => $multipliers[$date],
+                'cents'      => $this->cents(round($hours * $rate * $multipliers[$date], 2)) - $this->cents(round($hours * $rate * 1.25, 2)),
+            ];
+        }
+
+        return $changes;
     }
 
     /** What the listed changes come to for an employee, in centavos before rounding. */

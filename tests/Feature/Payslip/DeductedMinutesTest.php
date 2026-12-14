@@ -189,7 +189,10 @@ class DeductedMinutesTest extends PayslipTestCase
 
         [$old, $new] = $this->compare($employee, 'holidays, rest days, SIL and overtime');
         $this->assertSamePay($old, $new);
-        $this->assertSame($old->daily_breakdown, $new->daily_breakdown, 'every row is stored as before');
+        // Spec 018 adds only the multiplier of the overtime day.
+        $withoutMultiplier = array_map(fn ($row) => array_diff_key($row, ['ot_multiplier' => true]), $new->daily_breakdown);
+        $this->assertSame($old->daily_breakdown, $withoutMultiplier, 'every row is stored as before');
+        $this->assertEquals(1.25, $this->row($new, '2026-11-20')['ot_multiplier']);
         $this->assertSame($old->holiday_earnings_detail, $new->holiday_earnings_detail);
 
         // Only the two worked SIL halves are deducted: 30 late and 30 short, and 240 short.

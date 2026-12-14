@@ -134,6 +134,11 @@ class ComparePayrollRun extends Command
             foreach (array_keys($before + $after) as $key) {
                 $from = $before[$key] ?? null;
                 $to = $after[$key] ?? null;
+                // A day stored before spec 018 has no ot_multiplier: its paid overtime was at 1.25.
+                if ($field === 'daily_breakdown' && str_ends_with($key, ' ot_multiplier') && !array_key_exists($key, $before)
+                    && (float) ($before[substr($key, 0, -strlen('multiplier')) . 'amount'] ?? 0) > 0) {
+                    $before[$key] = $from = PayrollItem::OLD_OT_MULTIPLIER;
+                }
                 // A key one side does not have says nothing when the other side's value is empty.
                 $sameAsNone = (!array_key_exists($key, $before) && !$to) || (!array_key_exists($key, $after) && !$from);
                 if ($sameAsNone || $this->same($from, $to)) {

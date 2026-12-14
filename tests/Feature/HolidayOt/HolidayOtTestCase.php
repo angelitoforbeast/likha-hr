@@ -68,7 +68,7 @@ abstract class HolidayOtTestCase extends PayslipTestCase
     /**
      * Against the calculation before 018: every field is the same, except the overtime of the
      * dates given (date => its new amount). ot_pay, gross and net move by exactly the
-     * difference, and each day row only gains its ot_multiplier.
+     * difference, and a day row with paid overtime only gains its ot_multiplier.
      *
      * @param array<string, float> $changed
      * @return array{0: array, 1: PayrollItem} the old values and the item saved now
@@ -93,9 +93,11 @@ abstract class HolidayOtTestCase extends PayslipTestCase
         foreach ($new['daily_breakdown'] as $i => $row) {
             $before = $old['daily_breakdown'][$i];
             $this->assertArrayNotHasKey('ot_multiplier', $before);
-            if (array_key_exists('ot_rate', $before)) {
-                $this->assertArrayHasKey('ot_multiplier', $row, "{$row['date']} has no multiplier");
-                $this->assertSame($row['ot_rate'] === null, $row['ot_multiplier'] === null, $row['date']);
+            // Only a row with paid overtime gets the key, right after its OT rate.
+            $this->assertSame(($row['ot_rate'] ?? null) !== null, array_key_exists('ot_multiplier', $row), "{$row['date']} multiplier");
+            if (array_key_exists('ot_multiplier', $row)) {
+                $keys = array_keys($row);
+                $this->assertSame('ot_rate', $keys[array_search('ot_multiplier', $keys, true) - 1]);
             }
             unset($row['ot_multiplier']);
             if (isset($changed[$row['date']])) {

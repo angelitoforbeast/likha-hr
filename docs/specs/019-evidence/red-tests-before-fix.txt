@@ -1,0 +1,198 @@
+# Spec 019 tests run on the code of 045912d (before the fix), 2026-12-15 02:21
+# Command: php artisan test tests/Feature/NoStatus
+
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+
+   FAIL  Tests\Feature\NoStatus\NoStatusPayTest
+  ⨯ s 019 1 regular holiday not worked                                                                           0.76s  
+  ⨯ s 019 2 regular holiday worked                                                                               0.42s  
+  ⨯ s 019 3 after an ended row                                                                                   0.41s  
+  ✓ s 019 4 eligible status unchanged                                                                            0.46s  
+  ✓ s 019 5 not eligible status no warning                                                                       0.72s  
+  ⨯ s 019 6 holiday before start                                                                                 0.30s  
+  ⨯ s 019 6 holiday worked before start                                                                          0.24s  
+  ✓ s 019 8 no holiday no warning                                                                                0.53s  
+  ⨯ s 019 one rule for every caller                                                                              0.12s  
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+  Backfilled 0 adjustment(s) into payroll_adjustments.
+
+   FAIL  Tests\Feature\NoStatus\NoStatusRunPageTest
+  ⨯ s 019 7 lists the employees                                                                                  0.24s  
+  ⨯ s 019 7 one employee                                                                                         0.15s  
+  ✓ s 019 7 nothing to show                                                                                      0.24s  
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 1 regular holiday not worked                                  
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'absent'
++'holiday_not_worked'
+
+  at tests\Feature\NoStatus\NoStatusPayTest.php:30
+     26▕         $item = $this->item($none);
+     27▕         $twin = $this->item($reg);
+     28▕ 
+     29▕         $row = $this->row($item, self::REGULAR);
+  ➜  30▕         $this->assertSame('absent', $row['type']);
+     31▕         $this->assertEquals(0, $row['amount']);
+     32▕         $this->assertSame([self::REGULAR => [self::MISSING_STATUS]], $this->warnings($item));
+     33▕         $this->assertSame([], $this->earnings($item), 'no holiday pay');
+     34▕
+
+  1   tests\Feature\NoStatus\NoStatusPayTest.php:30
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 2 regular holiday worked                                      
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'regular'
++'holiday'
+
+  at tests\Feature\NoStatus\NoStatusPayTest.php:64
+     60▕         $item = $this->item($none);
+     61▕         $twin = $this->item($reg);
+     62▕ 
+     63▕         $row = $this->row($item, self::REGULAR);
+  ➜  64▕         $this->assertSame('regular', $row['type']);
+     65▕         $this->assertEquals(645.00, $row['amount']);
+     66▕         $this->assertEquals(1.25, $row['ot_multiplier']);
+     67▕         $this->assertEquals(self::OT_ORDINARY, $row['ot_amount']);
+     68▕         $this->assertEquals(self::OT_ORDINARY, (float) $item->ot_pay);
+
+  1   tests\Feature\NoStatus\NoStatusPayTest.php:64
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 3 after an ended row                                          
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'regular'
++'holiday'
+
+  at tests\Feature\NoStatus\NoStatusPayTest.php:101
+     97▕         }
+     98▕ 
+     99▕         $item = $this->item($ended);
+    100▕         $this->assertSame('regular', $this->row($item, '2026-11-13')['type'], 'Training: not eligible');
+  ➜ 101▕         $this->assertSame('regular', $this->row($item, self::REGULAR)['type']);
+    102▕         $this->assertSame('absent', $this->row($item, self::ORDINARY)['type']);
+    103▕         $this->assertSame([], $this->earnings($item), 'no 30% premium and no holiday pay');
+    104▕         $this->assertSame([
+    105▕             self::REGULAR => [self::MISSING_STATUS],
+
+  1   tests\Feature\NoStatus\NoStatusPayTest.php:101
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 6 holiday before start                                        
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'absent'
++'holiday_not_worked'
+
+  at tests\Feature\NoStatus\NoStatusPayTest.php:202
+    198▕ 
+    199▕         $item = $this->item($noRow);
+    200▕         $this->assertSame('before_start', $this->row($item, '2026-11-12')['type']);
+    201▕         $this->assertSame('before_start', $this->row($item, '2026-11-13')['type']);
+  ➜ 202▕         $this->assertSame('absent', $this->row($item, self::REGULAR)['type']);
+    203▕         $this->assertSame([
+    204▕             '2026-11-13' => [self::HOLIDAY_WARNING],
+    205▕             self::REGULAR => [self::MISSING_STATUS],
+    206▕         ], $this->warnings($item), 'from the start date on, the missing status is warned');
+
+  1   tests\Feature\NoStatus\NoStatusPayTest.php:202
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 6 holiday worked before start                                 
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'regular'
++'holiday'
+
+  at tests\Feature\NoStatus\NoStatusPayTest.php:229
+    225▕         foreach ([$withRow, $noRow] as $employee) {
+    226▕             $item = $this->item($employee);
+    227▕             $this->assertSame(['2026-11-16' => [self::WORKED_WARNING]], $this->warnings($item));
+    228▕             // No status row covers Nov 16 for either: the date is not holiday-eligible.
+  ➜ 229▕             $this->assertSame('regular', $this->row($item, '2026-11-16')['type']);
+    230▕             $this->assertSame([], $this->earnings($item));
+    231▕         }
+    232▕     }
+    233▕
+
+  1   tests\Feature\NoStatus\NoStatusPayTest.php:229
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 one rule for every caller                                     
+  Employee N 2026-11-13
+Failed asserting that true is identical to false.
+
+  at tests\Feature\NoStatus\NoStatusPayTest.php:266
+    262▕ 
+    263▕         $schedule = new ScheduleResolver([$none, $ended, $reg], '2026-11-11', '2026-11-25');
+    264▕         foreach ([[$none, '2026-11-13', false], [$none, self::REGULAR, false], [$ended, '2026-11-13', true],
+    265▕                   [$ended, self::REGULAR, false], [$reg, self::REGULAR, true]] as [$employee, $date, $eligible]) {
+  ➜ 266▕             $this->assertSame($eligible, $schedule->isHolidayEligible($employee, $date), "{$employee->full_name} {$date}");
+    267▕             $this->assertSame($eligible, $employee->isHolidayEligibleForDate($date), "{$employee->full_name} {$date}");
+    268▕             // Not eligible: the holiday is a working day, as for any not-eligible status.
+    269▕             $this->assertSame(!$eligible, $schedule->resolve($employee, $date)['scheduled'], "{$employee->full_name} {$date}");
+    270▕         }
+
+  1   tests\Feature\NoStatus\NoStatusPayTest.php:266
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusRunPageTest > s 019 7 lists the employees                                     
+  no warning on the run page
+Failed asserting that null is not null.
+
+  at tests\Feature\NoStatus\NoStatusRunPageTest.php:42
+     38▕         \Illuminate\Support\Facades\DB::table('employee_status_history')->where('employee_id', $late->id)->delete();
+     39▕         (new PayrollService())->computePayroll($this->nov);
+     40▕ 
+     41▕         $block = $this->block($this->page());
+  ➜  42▕         $this->assertNotNull($block, 'no warning on the run page');
+     43▕         $text = $this->text($block);
+     44▕         $this->assertStringContainsString(
+     45▕             '2 employees have no employment status on a holiday in this period. Their holiday is not paid until the status is set.',
+     46▕             $text
+
+  1   tests\Feature\NoStatus\NoStatusRunPageTest.php:42
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\NoStatus\NoStatusRunPageTest > s 019 7 one employee                                            
+  Failed asserting that '' [ASCII](length: 0) contains "1 employee has no employment status on a holiday in this period. Their holiday is not paid until the status is set." [ASCII](length: 115).
+
+  at tests\Feature\NoStatus\NoStatusRunPageTest.php:70
+     66▕         $this->statusEmployee('971', 'Employee Regina', 'Regular', true);
+     67▕         (new PayrollService())->computePayroll($this->nov);
+     68▕ 
+     69▕         $text = $this->text((string) $this->block($this->page()));
+  ➜  70▕         $this->assertStringContainsString(
+     71▕             '1 employee has no employment status on a holiday in this period. Their holiday is not paid until the status is set.',
+     72▕             $text
+     73▕         );
+     74▕         $this->assertStringContainsString($none->full_name, $text);
+
+  1   tests\Feature\NoStatus\NoStatusRunPageTest.php:70
+
+
+  Tests:    8 failed, 4 passed (816 assertions)
+  Duration: 4.80s
+

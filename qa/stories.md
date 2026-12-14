@@ -663,6 +663,37 @@ As HR, we want every place to show the overtime that was paid, and to see what a
 | S-018.2.2 | happy | `payroll:compare` on a draft computed before 018 lists only the eligible employee with holiday OT: ot_pay, gross, net and the changed days; ordinary OT and not-eligible employees are not listed; nothing is written | `HolidayOtScreensTest::test_s_018_2_2_compare` | Passed · 2026-12-14 · auto |
 | S-018.3 | negative | Given the existing suites, then they pass | full suite: 569 tests (555 at d5c4d2f), one process; the one failure is the date-bound S-10.1, failing at d5c4d2f too | Passed · 2026-12-14 · auto |
 
+## Slice 019 – A day without an employment status is not holiday-eligible, and payroll warns about it
+
+Slice 019: 14 passed, 0 failed, 0 blocked, 0 skipped (13 in `NoStatus`, and the full suite)
+
+Tests live in `tests/Feature/NoStatus/`, on the fixtures of Slice 017 (run Nov 11–25, 2026). Every employee is made up, at 645.00 since January with no start date unless a case gives one. "No status" means no `employee_status_history` row covers the date: none at all, or a gap after a row ended. Most cases compare such an employee with a twin who has a Regular (eligible) row and the same punches. The warning is "No employment status on this date, so the holiday is not paid. Set the employee's status."
+
+### S-019.1 No status on a holiday: not eligible, and the day says so (P1)
+As the owner, I want a holiday without an employment status not paid as a holiday, and HR told on the day, so that HR fills in the status.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-019-1 | happy | Regular holiday not worked, no status rows: the day is absent, no Holiday Pay (the twin gets 645.00, the only difference in net pay), the row has the warning; the payslip shows it and the CSV says "Needs check: …" once | `NoStatusPayTest::test_s_019_1_regular_holiday_not_worked` | Passed · 2026-12-15 · auto |
+| S-019-2 | happy | Regular holiday worked with 60 approved minutes, no status rows: paid as an ordinary day, no 2.00 premium, OT 100.78 at 1.25; the warning on the row; net pay 753.85 below the twin | `NoStatusPayTest::test_s_019_2_regular_holiday_worked` | Passed · 2026-12-15 · auto |
+| S-019-3 | happy | Special day worked after a Training row ended with nothing after it: no 30% premium, the warning; a holiday inside the Training row has no warning; a gap between Training and Regular rows warns only in the gap, and a holiday under the Regular row is paid | `NoStatusPayTest::test_s_019_3_after_an_ended_row` | Passed · 2026-12-15 · auto |
+| S-019-4 | negative | Holidays under a Probationary or Regular row: premiums, Holiday Pay and spec 018 OT (2.6 / 1.69) as before, net 3,119.39; no warning | `NoStatusPayTest::test_s_019_4_eligible_status_unchanged` | Passed · 2026-12-15 · auto |
+| S-019-5 | negative | Holidays under a Training, Hybrid or Independent Contract row (not eligible): no holiday pay as before and no missing-status warning | `NoStatusPayTest::test_s_019_5_not_eligible_status_no_warning` | Passed · 2026-12-15 · auto |
+| S-019-6 | edge | Holidays before the start date: the before-start rows and the "Holiday before start date" warning as before, with or without a status row; no missing-status warning on them; from the start date on, a holiday without a status warns. A holiday worked before the start date keeps only "Worked before start date", and is not eligible when no row covers it | `NoStatusPayTest::test_s_019_6_holiday_before_start`, `test_s_019_6_holiday_worked_before_start` | Passed · 2026-12-15 · auto |
+| S-019-8 | negative | No holiday in the cutoff: the employee without a status is paid exactly as the twin, field by field and day by day, with no warning | `NoStatusPayTest::test_s_019_8_no_holiday_no_warning` | Passed · 2026-12-15 · auto |
+| S-019.1.9 | edge | One rule: ScheduleResolver, `Employee::isHolidayEligibleForDate`, the required mandays and the schedule (`resolve`, used by the staff schedule feed) all say not eligible without a covering row | `NoStatusPayTest::test_s_019_one_rule_for_every_caller` | Passed · 2026-12-15 · auto |
+| S-019.1.10 | happy | `payroll:compare` on a draft computed while the holiday was paid lists only that employee (total earnings 645.00 → 0.00, the day holiday_not_worked → absent, the new warning) and writes nothing | `NoStatusPayTest::test_s_019_compare` | Passed · 2026-12-15 · auto |
+
+### S-019.2 The run page lists who is missing a status (P1)
+As HR, I want the draft run to tell me who has no status on a holiday, so that I set it before finalizing.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-019-7 | happy | A draft with two such employees: "2 employees have no employment status on a holiday in this period. Their holiday is not paid until the status is set.", each name linked to the Employment Status card of their profile with the dates; employees with a status and one whose holiday is before the start date are not listed; the finalize confirmation says it too; finalize still goes through | `NoStatusRunPageTest::test_s_019_7_lists_the_employees` | Passed · 2026-12-15 · auto |
+| S-019-7 | happy | One employee: "1 employee has …" | `NoStatusRunPageTest::test_s_019_7_one_employee` | Passed · 2026-12-15 · auto |
+| S-019-7 | negative | Every holiday covered, or no holiday in the period: nothing is shown | `NoStatusRunPageTest::test_s_019_7_nothing_to_show` | Passed · 2026-12-15 · auto |
+| S-019.3 | negative | Given the existing suites, then they pass | full suite: see `docs/specs/019-evidence/full-suite-after.txt` | Passed · 2026-12-15 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -683,3 +714,4 @@ As HR, we want every place to show the overtime that was paid, and to see what a
 - [ ] S-017.4 After deploy and before anyone recomputes: run `payroll:compare` on the chosen draft and review every pay difference; then HR recomputes and reviews the pay (production)
 - [ ] S-017.1 After that recompute, the payslip and print layout of one employee with a warning and one with a missing punch, with the site's real styles (production)
 - [ ] S-018.2 After deploy and before anyone recomputes: `payroll:compare` on the drafts with Nov 2 and Nov 30 lists the holiday OT of the 11 employees (100.78 → 136.26 and → 209.63 each) and nothing else from 018; then one payslip with holiday OT, with the site's real styles (production)
+- [ ] S-019.1 After deploy and before anyone recomputes: `payroll:compare` on each draft lists the employees without a status on a holiday (holiday pay and premiums gone, the new warning); HR sets the statuses, then recomputes (production)

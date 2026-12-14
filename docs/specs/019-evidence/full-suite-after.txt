@@ -1,0 +1,43 @@
+# Full suite at 55856c5 (the fix of spec 019), one process, 2026-12-15 02:33
+# Command: php artisan test (phpunit.xml as is: SQLite in memory)
+# 582 tests (569 at 045912d + 13 in tests/Feature/NoStatus): 579 passed, 2 with warnings (the worktree has no .env file to read, as at 045912d), 1 failed (the date-bound S-10.1, at the same line as at 045912d)
+# No import or biometrics test failed, so none needed a run alone.
+
+   WARN  Tests\Feature\Adjustments\AdjustmentMigrationTest
+  ! s 010 5 migration → file_get_contents(<worktree>\.env): Failed to open stream: No… 0.69s  
+  ! s 010 5b down after itemizing → file_get_contents(<worktree>\.env): Failed to ope… 0.18s  
+   FAIL  Tests\Feature\Approvals\ApprovalsPageTest
+  ⨯ s 10 1 nav count and list                                                                                    0.20s  
+   FAILED  Tests\Feature\Approvals\ApprovalsPageTest > s 10 1 nav count and list                                        
+  Tests:    1 failed, 2 warnings, 579 passed (168515 assertions)
+  Duration: 228.33s
+
+  at tests\Feature\Approvals\ApprovalsPageTest.php:160
+
+## The NoStatus tests in this run
+   PASS  Tests\Feature\NoStatus\NoStatusPayTest
+  ✓ s 019 1 regular holiday not worked                                                                           0.35s  
+  ✓ s 019 2 regular holiday worked                                                                               0.33s  
+  ✓ s 019 3 after an ended row                                                                                   0.61s  
+  ✓ s 019 4 eligible status unchanged                                                                            0.38s  
+  ✓ s 019 5 not eligible status no warning                                                                       0.66s  
+  ✓ s 019 6 holiday before start                                                                                 0.29s  
+  ✓ s 019 6 holiday worked before start                                                                          0.27s  
+  ✓ s 019 8 no holiday no warning                                                                                0.45s  
+  ✓ s 019 compare                                                                                                0.27s  
+  ✓ s 019 one rule for every caller                                                                              0.14s  
+   PASS  Tests\Feature\NoStatus\NoStatusRunPageTest
+  ✓ s 019 7 lists the employees                                                                                  0.23s  
+  ✓ s 019 7 one employee                                                                                         0.15s  
+  ✓ s 019 7 nothing to show                                                                                      0.22s  
+
+## The adjusted tests and compare tests in this run
+  ✓ s 015 6 half sil on special holiday                                                                          0.17s  
+  ✓ s 018 2 2 compare                                                                                            0.35s  
+  ✓ s 017 7 7 lines by meaning                                                                                   0.64s  
+  ✓ s 017 7 8 names only                                                                                         0.44s  
+  ✓ s 017 7 8 real differences                                                                                   0.70s  
+  ✓ s 017 7 9 backfilled items                                                                                   0.61s  
+  ✓ s 017 7 10 before the migration                                                                              0.24s  
+  ✓ a holiday with its name and not for an ineligible status                                                     0.12s  
+  ✓ exact keys and no forbidden field                                                                            0.12s  

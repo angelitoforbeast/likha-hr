@@ -3,8 +3,8 @@
 # 569 tests: 566 passed, 2 with warnings (the worktree has no .env file to read), 1 failed (the date-bound S-10.1)
 
    WARN  Tests\Feature\Adjustments\AdjustmentMigrationTest
-  ! s 010 5 migration → file_get_contents(C:\mira\mira\projects\likha-hr-wt019\.env): Failed to open stream: No… 0.75s  
-  ! s 010 5b down after itemizing → file_get_contents(C:\mira\mira\projects\likha-hr-wt019\.env): Failed to ope… 0.21s  
+  ! s 010 5 migration → file_get_contents(<worktree>\.env): Failed to open stream: No… 0.75s  
+  ! s 010 5b down after itemizing → file_get_contents(<worktree>\.env): Failed to ope… 0.21s  
    FAIL  Tests\Feature\Approvals\ApprovalsPageTest
   ⨯ s 10 1 nav count and list                                                                                    0.22s  
    FAILED  Tests\Feature\Approvals\ApprovalsPageTest > s 10 1 nav count and list                                        

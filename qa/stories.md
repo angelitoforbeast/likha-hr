@@ -635,6 +635,34 @@ As the owner, I want to see what a recompute changes before anyone runs it, so t
 | S-017.8.1 | negative | 800 made-up employees with every kind of adjustment: the pay of 017 alone when the total is the same, and only the listed changes against 010 alone | `CombinedPayTest::test_s_017_8_1_combined_pay` (4 seeds) | Passed · 2026-11-30 · auto |
 | S-017.5 | negative | Given the existing suites, then they pass | full suite with 010: 555 tests (479 for 010 alone); the one failure is the date-bound S-10.1, failing at 66a7bd1 too | Passed · 2026-11-30 · auto |
 
+## Slice 018 – Approved overtime on a holiday is paid at the holiday OT rate
+
+Slice 018: 18 passed, 0 failed, 0 blocked, 0 skipped (14 in `HolidayOt`, and the 4 seeds of S-017.8, extended)
+
+Tests live in `tests/Feature/HolidayOt/`, on the fixtures of Slice 017 plus Employee H, holiday-eligible, at 645.00 since January with no start date. Each computed case is compared with a copy of the calculation at d5c4d2f (`PayrollServiceBefore018`, tests only): every field and day row is the same except the overtime of the dates named, and ot_pay, gross and net move by exactly that difference.
+
+### S-018.1 Holiday OT (P1)
+As an employee, I want approved overtime on a holiday paid at the holiday OT rate, so that holiday overtime pays what the law says.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-018.1.1 | happy | Regular holiday, eligible, 480 min + 60 approved at 645.00: OT 209.63, the row's multiplier 2.6, the payslip says × 2.6 | `HolidayOtPayTest::test_s_018_1_1_regular_holiday` | Passed · 2026-12-14 · auto |
+| S-018.1.2 | happy | Special day: OT 136.26 at 1.69 | `HolidayOtPayTest::test_s_018_1_2_special_day` | Passed · 2026-12-14 · auto |
+| S-018.1.3 | happy | Ordinary day: 100.78 at 1.25; every other field and day the same to the cent | `HolidayOtPayTest::test_s_018_1_3_ordinary_day` | Passed · 2026-12-14 · auto |
+| S-018.1.4 | negative | Not holiday-eligible: 1.25 on a regular and a special holiday | `HolidayOtPayTest::test_s_018_1_4_not_eligible` | Passed · 2026-12-14 · auto |
+| S-018.1.5 | edge | A rate change mid-cutoff uses the day's rate (700.00: 227.50); half a day on a holiday still gets the holiday OT; before the start date 1.25, worked or not; a rest day that is also a holiday pays no OT, as before; a shift across midnight takes the rate of the date it starts on; a SIL row that replaces a day with OT keeps that OT on the row | `HolidayOtPayTest::test_s_018_1_5_*` (6 tests) | Passed · 2026-12-14 · auto |
+| S-018.1.6 | happy | Holiday and ordinary OT in one cutoff: ot_pay is the sum of the days (547.45), the minutes are the same, gross and net move by +144.33 | `HolidayOtPayTest::test_s_018_1_6_mixed_cutoff` | Passed · 2026-12-14 · auto |
+| S-018.1.7 | negative | 800 made-up employees (the 4 seeds of S-017.8): against d5c4d2f only the OT of eligible holidays from the start date and off rest days changes, by the amount worked out on its own; every other field and row is the same, except that a SIL row over a day with OT now carries that OT; ot_pay is the sum of the day amounts | `CombinedPayTest::test_s_017_8_1_combined_pay`, part (c) | Passed · 2026-12-14 · auto |
+
+### S-018.2 Screens and compare (P1)
+As HR, we want every place to show the overtime that was paid, and to see what a recompute changes before it runs.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-018.2.1 | happy | The payslip and its print, the list, its totals, the print view (PDF) and the CSV agree; mixed days name each multiplier; the CSV keeps its columns; an item stored before 018 opens and shows 1.25 | `HolidayOtScreensTest::test_s_018_2_1_*` (2 tests) | Passed · 2026-12-14 · auto |
+| S-018.2.2 | happy | `payroll:compare` on a draft computed before 018 lists only the eligible employee with holiday OT: ot_pay, gross, net and the changed days; ordinary OT and not-eligible employees are not listed; nothing is written | `HolidayOtScreensTest::test_s_018_2_2_compare` | Passed · 2026-12-14 · auto |
+| S-018.3 | negative | Given the existing suites, then they pass | full suite: 569 tests (555 at d5c4d2f), one process; the one failure is the date-bound S-10.1, failing at d5c4d2f too | Passed · 2026-12-14 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -654,3 +682,4 @@ As the owner, I want to see what a recompute changes before anyone runs it, so t
 - [ ] S-013.1 After deploy, the three raises of 2026-11-12 are entered again: each "For Probi" rate ends the day before the raise (production)
 - [ ] S-017.4 After deploy and before anyone recomputes: run `payroll:compare` on the chosen draft and review every pay difference; then HR recomputes and reviews the pay (production)
 - [ ] S-017.1 After that recompute, the payslip and print layout of one employee with a warning and one with a missing punch, with the site's real styles (production)
+- [ ] S-018.2 After deploy and before anyone recomputes: `payroll:compare` on the drafts with Nov 2 and Nov 30 lists the holiday OT of the 11 employees (100.78 → 136.26 and → 209.63 each) and nothing else from 018; then one payslip with holiday OT, with the site's real styles (production)

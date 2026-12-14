@@ -1,0 +1,28 @@
+php vendor/bin/phpunit (whole suite, one process, SQLite in memory as phpunit.xml) at c4ee889, 2026-12-14:
+
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.16
+Configuration: C:\mira\mira\projects\likha-hr-wt018\phpunit.xml
+Time: 03:56.764, Memory: 96.00 MB
+There was 1 failure:
+1) Tests\Feature\Approvals\ApprovalsPageTest::test_s_10_1_nav_count_and_list
+C:\mira\mira\projects\likha-hr-wt018\tests\Feature\Approvals\ApprovalsPageTest.php:160
+FAILURES!
+Tests: 569, Assertions: 167410, Failures: 1.
+
+The same parallel runner as the baseline (12 processes) on the same code gave 569 tests with this failure plus 5 import/biometric tests that pass alone (see the result):
+units: 12  nonzero: 4
+tests total: 569
+1) Tests\Feature\Approvals\ApprovalsPageTest::test_s_10_1_nav_count_and_list
+1) Tests\Feature\Biometrics\DuplicatesTest::test_s_012_3_same_punch_twice
+1) Tests\Feature\Import\ImportCommitStoresFilterTest::test_commit_runs_the_import_and_computes_the_days
+1) Tests\Feature\Overnight\OvernightComputeTest::test_s_009_1_import_of_the_whole_day
+2) Tests\Feature\Biometrics\DuplicatesTest::test_s_012_3_quiet_runs_are_pruned_and_hidden
+
+Each of those three folders alone, one process:
+### php vendor/bin/phpunit tests/Feature/Biometrics (alone, one process)
+OK (58 tests, 776 assertions)
+### php vendor/bin/phpunit tests/Feature/Import (alone, one process)
+OK (39 tests, 193 assertions)
+### php vendor/bin/phpunit tests/Feature/Overnight (alone, one process)
+OK (35 tests, 262 assertions)

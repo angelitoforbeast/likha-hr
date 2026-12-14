@@ -40,9 +40,9 @@ class NoStatusPayTest extends NoStatusTestCase
         $this->assertSame($this->cents($twin->absence_deduction) + 64500, $this->cents($item->absence_deduction), 'the day is absent');
 
         // Shown like the other warnings: on the payslip, and as "Needs check" in the CSV.
-        $this->assertStringContainsString(self::MISSING_STATUS, $this->payslip($item));
-        $this->assertStringContainsString(self::MISSING_STATUS, $this->payslipRow($item, self::REGULAR));
-        $this->assertStringNotContainsString(self::MISSING_STATUS, $this->payslip($twin));
+        $this->assertStringContainsString(self::MISSING_STATUS, $this->payslip($this->stored($none)));
+        $this->assertStringContainsString(self::MISSING_STATUS, $this->payslipRow($this->stored($none), self::REGULAR));
+        $this->assertStringNotContainsString(self::MISSING_STATUS, $this->payslip($this->stored($reg)));
         $csv = $this->actingAs($this->c)->get("/payroll/{$this->nov->id}/export-csv")->assertStatus(200)->streamedContent();
         $this->assertSame(1, substr_count($csv, 'Needs check: ' . self::MISSING_STATUS));
     }
@@ -113,7 +113,7 @@ class NoStatusPayTest extends NoStatusTestCase
         $this->assertSame([self::REGULAR => [self::MISSING_STATUS]], $this->warnings($item));
 
         $item = $this->item($reg);
-        $this->assertSame(['Special Holiday Premium (30%)' => 387.00, 'Holiday Pay (Regular)' => 645.00], $this->earnings($item));
+        $this->assertSame(['Holiday Pay (Regular)' => 645.00, 'Special Holiday Premium (30%)' => 387.00], $this->earnings($item));
         $this->assertSame([], $this->warnings($item));
     }
 
@@ -249,6 +249,37 @@ class NoStatusPayTest extends NoStatusTestCase
         $this->assertSame(json_encode($twin), json_encode($item), 'the same pay, field by field and day by day');
         $this->assertSame([], $this->warnings($this->item($none)));
         $this->assertEquals(self::OT_ORDINARY, (float) $this->item($none)->ot_pay);
+    }
+
+    #[TestDox('S-019 payroll:compare on a draft computed while the holiday was paid lists the change and writes nothing')]
+    public function test_s_019_compare(): void
+    {
+        $this->holiday(self::REGULAR, 'regular');
+        $none = $this->statusEmployee('970', 'Employee N', 'Regular', true);
+        $reg = $this->statusEmployee('971', 'Employee R', 'Regular', true);
+        foreach ([$none, $reg] as $employee) {
+            $this->worked($employee, '2026-11-18');
+        }
+        $stored = $this->item($none);
+        $this->assertSame('holiday_not_worked', $this->row($stored, self::REGULAR)['type']);
+        // As a draft computed while no status meant eligible: the row is then removed.
+        DB::table('employee_status_history')->where('employee_id', $none->id)->delete();
+
+        $before = $this->wholeDatabase();
+        [$code, $output] = $this->compareCommand($this->nov->id);
+        $this->assertSame(0, $code);
+        $this->assertSame($before, $this->wholeDatabase(), 'compare writes nothing');
+
+        $this->assertStringContainsString("Employee {$none->id}\n", $output);
+        $this->assertStringNotContainsString("Employee {$reg->id}\n", $output);
+        foreach ([
+            'total_earnings: 645.00 -> 0.00',
+            'daily_breakdown 2026-11-19 type: holiday_not_worked -> absent',
+            'daily_breakdown 2026-11-19 warnings: (changed, not shown)',
+            'Different final pay: 1. Total pay difference (calculated - stored): -645.00.',
+        ] as $line) {
+            $this->assertStringContainsString($line, $output);
+        }
     }
 
     #[TestDox('S-019 one rule: ScheduleResolver, Employee, the required mandays and the schedule all say not eligible without a covering row')]

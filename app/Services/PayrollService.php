@@ -53,6 +53,9 @@ class PayrollService
     protected float $regularHolidayNotWorkedRate = 1.00; // 100% if not worked (paid)
     protected float $specialHolidayWorkedRate = 1.30;    // 130% if worked
 
+    /** Spec 019: the warning on a holiday no employment status row covers. */
+    public const MISSING_STATUS_WARNING = "No employment status on this date, so the holiday is not paid. Set the employee's status.";
+
     /**
      * Compute payroll items for a payroll run: saves exactly what calculateRun() gives.
      * Only for a draft, one compute at a time (see lockDraft).
@@ -138,7 +141,8 @@ class PayrollService
      * - Special Non-Working + NOT worked = no pay, no deduction
      * - Special Non-Working + WORKED = 130% daily rate (in Earnings)
      *
-     * For non-eligible employees: holidays are treated as regular working days.
+     * For non-eligible employees: holidays are treated as regular working days. A date that
+     * no employment status row covers is not eligible either, and its row warns (spec 019).
      *
      * Start date (spec 017): a date before it counts, as any date, only when it has payable
      * minutes. Any other date before it is not required, absent, a holiday, a rest day or
@@ -619,6 +623,8 @@ class PayrollService
         // must see both. A holiday with attendance paid nothing without payable minutes.
         $startText = $startDate === null ? '' : 'before start date (' . Carbon::parse($startDate)->format('M d') . ')';
         $holidaysLeftOut = array_diff_key(array_flip($mandaysData['left_out_regular_holiday_dates']), $attendanceDateSet);
+        // Spec 019: a holiday no employment status covers is not paid; HR must set the status.
+        $holidaysWithoutStatus = array_flip($this->holidaysWithoutStatus([$employee], $startStr, $endStr)[$employee->id] ?? []);
         foreach ($dailyBreakdown as $i => $row) {
             if (isset($workedBeforeStart[$row['date']])) {
                 $dailyBreakdown[$i]['warnings'][] = "Worked {$startText}. Check the start date.";
@@ -628,6 +634,9 @@ class PayrollService
             }
             if (isset($holidaysLeftOut[$row['date']])) {
                 $dailyBreakdown[$i]['warnings'][] = "Holiday {$startText} is not paid. Check the start date.";
+            }
+            if (isset($holidaysWithoutStatus[$row['date']])) {
+                $dailyBreakdown[$i]['warnings'][] = self::MISSING_STATUS_WARNING;
             }
         }
 
@@ -1049,6 +1058,42 @@ class PayrollService
         }
 
         return round(($minutes / 60 / $this->standardHoursPerDay) * $dailyRate, 2);
+    }
+
+    /**
+     * The holidays of the period that no employment status row covers, for each employee
+     * (spec 019): they are not holiday-eligible, so the holiday is not paid until HR sets the
+     * status. Dates before the start date are left out: their own rules and warnings apply
+     * (spec 017). The payroll day rows and the run page both ask this, so the two agree.
+     *
+     * @param iterable<Employee> $employees
+     * @return array<int, string[]> employee id => the dates, for the employees with at least one
+     */
+    public function holidaysWithoutStatus(iterable $employees, string $from, string $to): array
+    {
+        $employees = collect($employees);
+        $schedule = new ScheduleResolver($employees, $from, $to);
+        $holidays = [];
+        foreach (CarbonPeriod::create($from, $to) as $day) {
+            if ($schedule->holidayFor($day->format('Y-m-d'))) {
+                $holidays[] = $day->format('Y-m-d');
+            }
+        }
+        if (!$holidays) {
+            return [];
+        }
+
+        $found = [];
+        foreach ($employees as $employee) {
+            $startDate = EmployeeActiveStatus::startDateFor($employee->id);
+            $dates = array_values(array_filter($holidays, fn (string $date) => ($startDate === null || $date >= $startDate)
+                && $schedule->employmentStatusFor($employee, $date) === null));
+            if ($dates) {
+                $found[$employee->id] = $dates;
+            }
+        }
+
+        return $found;
     }
 
     /**

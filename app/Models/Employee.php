@@ -271,7 +271,12 @@ class Employee extends Model
             $dateStr = $day->format('Y-m-d');
             $calendarDays++;
             if (isset($leaveOut[$dateStr])) {
-                if (Holiday::getHolidayForDate($dateStr)?->type === Holiday::TYPE_REGULAR && $this->isHolidayEligibleForDate($dateStr)) {
+                // Spec 017's warning for a regular holiday before the start date stays as it was
+                // (spec 019, S-019-6). A status row usually starts on the start date, so a date
+                // before it has none: only a status that is not eligible leaves the warning out.
+                // This decides a warning only; nothing before the start date is paid.
+                if (Holiday::getHolidayForDate($dateStr)?->type === Holiday::TYPE_REGULAR
+                    && ScheduleResolver::forEmployee($this, $dateStr)->employmentStatusFor($this, $dateStr)?->holiday_eligible !== false) {
                     $leftOutRegularHolidayDates[] = $dateStr;
                 }
                 continue;
@@ -339,8 +344,8 @@ class Employee extends Model
     }
 
     /**
-     * Check if employee is holiday-eligible on a specific date.
-     * Returns true if no status is set (default eligible).
+     * Check if employee is holiday-eligible on a specific date: the employment status that
+     * covers the date says so. A date without a covering status row is not eligible (spec 019).
      */
     public function isHolidayEligibleForDate(string $date): bool
     {

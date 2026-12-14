@@ -15,6 +15,21 @@
     its dates are locked and they can no longer be approved.
 </div>
 @endif
+@if(($missingStatus ?? collect())->isNotEmpty())
+<div class="alert alert-warning py-2" id="missingStatusWarning">
+    <div>
+        <i class="bi bi-person-badge"></i>
+        <strong>{{ $missingStatus->count() }} {{ \Illuminate\Support\Str::plural('employee', $missingStatus->count()) }} {{ $missingStatus->count() === 1 ? 'has' : 'have' }} no employment status on a holiday in this period.</strong>
+        Their holiday is not paid until the status is set.
+    </div>
+    <div class="small mt-1">
+        @foreach($missingStatus as $missing)
+        <a href="{{ route('employees.edit', $missing['employee']) }}#employment-status">{{ $missing['employee']->display_name }}</a>
+        ({{ collect($missing['dates'])->map(fn ($date) => \Carbon\Carbon::parse($date)->format('M d'))->implode(', ') }}){{ $loop->last ? '' : ',' }}
+        @endforeach
+    </div>
+</div>
+@endif
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <span class="badge {{ $run->status === 'final' ? 'bg-success' : 'bg-secondary' }} fs-6">
@@ -36,7 +51,7 @@
         @endif
         @if(!$run->isFinal())
         <form method="POST" action="{{ route('payroll.finalize', $run) }}"
-              onsubmit="return confirm('{{ ($pendingRequests ?? 0) > 0 ? ($pendingRequests . ' pending attendance ' . \Illuminate\Support\Str::plural('request', $pendingRequests) . ' in this period will not be in this payroll and cannot be approved after the dates are locked.\n\n') : '' }}Are you sure you want to finalize this payroll run? This action cannot be undone.')">
+              onsubmit="return confirm('{{ ($pendingRequests ?? 0) > 0 ? ($pendingRequests . ' pending attendance ' . \Illuminate\Support\Str::plural('request', $pendingRequests) . ' in this period will not be in this payroll and cannot be approved after the dates are locked.\n\n') : '' }}{{ ($missingStatus ?? collect())->isNotEmpty() ? ($missingStatus->count() . ' ' . \Illuminate\Support\Str::plural('employee', $missingStatus->count()) . ($missingStatus->count() === 1 ? ' has' : ' have') . ' no employment status on a holiday in this period. Their holiday is not paid.\n\n') : '' }}Are you sure you want to finalize this payroll run? This action cannot be undone.')">
             @csrf
             <button type="submit" class="btn btn-warning btn-sm">
                 <i class="bi bi-lock"></i> Finalize

@@ -53,6 +53,12 @@ class NoStatusRunPageTest extends NoStatusTestCase
             $this->assertStringNotContainsString($employee->full_name, $text);
         }
 
+        // The finalize confirmation says it too.
+        $this->assertStringContainsString(
+            '2 employees have no employment status on a holiday in this period. Their holiday is not paid.\n\nAre you sure',
+            $this->page()
+        );
+
         // It warns, it does not block: finalize goes through.
         $this->actingAs($this->c)->post("/payroll/{$this->nov->id}/finalize")->assertStatus(302);
         $this->assertSame('final', $this->nov->fresh()->status);

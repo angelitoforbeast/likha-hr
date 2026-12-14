@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CutoffRule;
 use App\Models\Department;
+use App\Models\Employee;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
@@ -133,6 +134,10 @@ class PayrollController extends Controller
             $run->cutoff_end->format('Y-m-d')
         );
 
+        // Spec 019: the employees of the run with a holiday no employment status covers. Their
+        // holiday is not paid until HR sets the status. It warns; finalize stays allowed.
+        $missingStatus = $run->isFinal() ? collect() : $this->missingStatusOf($run);
+
         // The edit modal works on the master lines (not the snapshot), so it always shows what
         // a save will change; names used before are offered while typing.
         $adjustmentsReady = PayrollAdjustment::ready();
@@ -143,7 +148,7 @@ class PayrollController extends Controller
         )->map(fn ($rows) => PayrollAdjustment::forModal($rows));
         $adjustmentNames = $canEdit ? PayrollAdjustment::nameSuggestions() : collect();
 
-        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
+        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'missingStatus', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
     }
 
     /**
@@ -531,6 +536,25 @@ class PayrollController extends Controller
         $minutes = $this->minutesOf($items);
 
         return view('payroll.pdf', compact('run', 'items', 'minutes', 'totals'));
+    }
+
+    /**
+     * Every employee of the run (whatever the list's filters) with a holiday of its period
+     * that no employment status covers, by name, each with those dates (spec 019).
+     *
+     * @return \Illuminate\Support\Collection<int, array{employee: Employee, dates: string[]}>
+     */
+    private function missingStatusOf(PayrollRun $run): \Illuminate\Support\Collection
+    {
+        $employees = Employee::whereIn('id', PayrollItem::where('payroll_run_id', $run->id)->select('employee_id'))->get();
+        $found = (new PayrollService())->holidaysWithoutStatus(
+            $employees, $run->cutoff_start->format('Y-m-d'), $run->cutoff_end->format('Y-m-d')
+        );
+
+        return $employees->filter(fn (Employee $employee) => isset($found[$employee->id]))
+            ->sortBy(fn (Employee $employee) => mb_strtolower($employee->display_name))
+            ->map(fn (Employee $employee) => ['employee' => $employee, 'dates' => $found[$employee->id]])
+            ->values();
     }
 
     /** @return \Illuminate\Support\Collection<int, PayrollMinutes> the minutes of each item, by its id */

@@ -88,6 +88,15 @@ abstract class NoStatusTestCase extends PayslipTestCase
         return $values;
     }
 
+    /** The employee's item as saved by the last compute of the run (each compute saves new items). */
+    protected function stored(Employee $employee): PayrollItem
+    {
+        $item = PayrollItem::where('payroll_run_id', $this->nov->id)->where('employee_id', $employee->id)->first();
+        $this->assertNotNull($item);
+
+        return $item;
+    }
+
     /** @return array<string, string[]> date => warnings, for the rows that have any */
     protected function warnings(PayrollItem $item): array
     {

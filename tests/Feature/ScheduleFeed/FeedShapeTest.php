@@ -31,6 +31,9 @@ class FeedShapeTest extends ScheduleFeedTestCase
         $this->insert('day_offs', ['employee_id' => $off->id, 'off_date' => self::MON, 'type' => 'day_off']);
         $this->insert('sil_applications', ['employee_id' => $leave->id, 'sil_date' => self::MON, 'reason' => 'x', 'applied_by' => $hr->id]);
         $this->insert('holidays', ['date' => '2026-10-06', 'name' => 'Test Holiday', 'type' => 'regular', 'recurring' => false]);
+        // Holiday-eligible: since spec 019 an employee without a status row is not.
+        $eligibleId = $this->insert('employment_statuses', ['name' => 'Regular (test)', 'holiday_eligible' => true]);
+        $this->insert('employee_status_history', ['employee_id' => $holiday->id, 'employment_status_id' => $eligibleId, 'effective_from' => '2026-01-01']);
 
         // Private data the feed must never carry, with values easy to spot in the body.
         DB::table('employee_rates')->insert(['employee_id' => $on->id, 'daily_rate' => 777.77, 'effective_date' => '2026-01-01'] + self::STAMP);

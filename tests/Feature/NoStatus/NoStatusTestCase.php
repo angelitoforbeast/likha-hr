@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Feature\Payslip\PayslipTestCase;
 
 /**
- * Fixtures of spec 019, on top of the ones of spec 017 (run Nov 11–25, 2026, the late-lunch
+ * Fixtures of specs 019 and 024, on top of the ones of spec 017 (run Nov 11–25, 2026, the late-lunch
  * shift). Every employee is made up, at a made-up rate of 645.00 since January and with no
  * start date unless the test gives one. noStatus() has no employment status row at all;
  * withStatus() gives one covering row of a named status.
@@ -18,7 +18,7 @@ use Tests\Feature\Payslip\PayslipTestCase;
  */
 abstract class NoStatusTestCase extends PayslipTestCase
 {
-    protected const MISSING_STATUS = "No employment status on this date, so the holiday is not paid. Set the employee's status.";
+    protected const NO_STATUS = "No employment status on this date, so it is not paid. Set the employee's status.";
 
     protected const REGULAR = '2026-11-19';
     protected const SPECIAL = '2026-11-20';

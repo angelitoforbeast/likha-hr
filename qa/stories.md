@@ -697,6 +697,24 @@ As the CEO, I want proof with every overtime request, so that I approve what was
 | S-020.4.4 | edge | The photo controls are on the page; 390 and 1366 px without sideways scroll (looked at in a browser) | `PhotoScreensTest::test_s_020_4_4_controls` | Passed · 2026-12-29 · auto |
 | S-020.5 | negative | Payroll is the same before and after the request, until it is approved | `AskWithPhotosTest::test_s_020_5_payroll_untouched` | Passed · 2026-12-29 · auto |
 
+### S-021 Times are shown and typed as 7:00 PM (P1)
+As HR and the CEO, I want to read and type times as 7:00 PM, so that I never have to work out what 19:00 is.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-021.1.1 | happy | 7pm, 7 pm, 7p, 7:00pm, 7:00 PM, 7.00pm, 700pm, 1900 and 19:00 become 7:00 PM and are sent as 19:00 | `TimeBoxTest::test_s_021_1_1_usual_ways` | Passed · 2026-12-29 · auto |
+| S-021.1.2 | edge | Noon is 12:00 PM, midnight is 12:00 AM, 00:30 is 12:30 AM | `TimeBoxTest::test_s_021_1_2_noon_and_midnight` | Passed · 2026-12-29 · auto |
+| S-021.1.3 | negative | 7, 7:00, 700 or 12:00 asks AM or PM; nothing is sent until it is answered | `TimeBoxTest::test_s_021_1_3_unclear_asks`, `TypedTimesTest::test_s_021_1_3_day_window_waits` | Passed · 2026-12-29 · auto |
+| S-021.1.4 | negative | 25:00, 7:75, 0:30 pm or text: "Type a time like 7:00 PM." | `TimeBoxTest::test_s_021_1_4_not_a_time` | Passed · 2026-12-29 · auto |
+| S-021.1.5 | happy | In every field (day window, bulk, Attendance Viewer, change of a request, shift form) 7:00 PM stores what 19:00 stored | `TypedTimesTest::test_s_021_1_5_*`, `TimeBoxTest::test_s_021_1_5_shift_form` | Passed · 2026-12-29 · auto |
+| S-021.1.6 | edge | Saving one field keeps the seconds of the other punches and logs one change | `TypedTimesTest::test_s_021_1_6_untouched_seconds` | Passed · 2026-12-29 · auto |
+| S-021.1.7 | edge | A time out typed as 1:11 AM or 12:00 AM is stored on the next date | `TypedTimesTest::test_s_021_1_7_overnight_time_out` | Passed · 2026-12-29 · auto |
+| S-021.1.8 | negative | The server still refuses "7:00 PM" and "7" on every address | `TypedTimesTest::test_s_021_1_8_server_rules` | Passed · 2026-12-29 · auto |
+| S-021.2.1 | happy | No page shows a 24-hour time | `ShownTimesTest::test_s_021_2_1_pages` | Passed · 2026-12-29 · auto |
+| S-021.2.2 | edge | The viewer and its print say "1:11 AM (next day)" | `ShownTimesTest::test_s_021_2_2_next_day` | Passed · 2026-12-29 · auto |
+| S-021.2.3 | happy | The viewer sorts a time column by the clock | `ShownTimesTest::test_s_021_2_3_sorting` | Passed · 2026-12-29 · auto |
+| S-021.3.1 | negative | The CSV, the punches address and the stored payroll breakdown keep 24-hour times | `ShownTimesTest::test_s_021_3_1_programs` | Passed · 2026-12-29 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -720,3 +738,4 @@ As the CEO, I want proof with every overtime request, so that I approve what was
 - [ ] S-020.1 On a real Android phone and a real iPhone: Add photos (gallery) and Take photo (camera) in the overtime box, send, and the CEO opens the photos large on a phone (production, after release)
 - [ ] S-020.1 On a computer: a real screenshot pasted with Ctrl+V in the overtime box (production, after release)
 - [ ] S-020.4 The Menu button on a phone, on the pages HR uses (production, after release)
+- [ ] S-021.1 On a real Android phone and a real iPhone: type 700 in Time Out of a day, tap 7:00 PM, save (production, after release)

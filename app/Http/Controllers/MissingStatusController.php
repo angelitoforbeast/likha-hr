@@ -47,7 +47,8 @@ class MissingStatusController extends Controller
             $row = $this->missing->giveStatus($employee->id, $request->input("status.{$employee->id}"), $request->input("since.{$employee->id}"));
             $saved[$employee->id] = [
                 'name' => $employee->display_name,
-                'text' => "{$employee->display_name} is {$row->employmentStatus->name} since " . MissingStatusService::shown($row->effective_from) . '.',
+                'text' => "{$employee->display_name} is {$row->employmentStatus->name} since " . MissingStatusService::shown($row->effective_from) . '.'
+                    . rtrim(' ' . $this->missing->lostBefore($employee, $row->effective_from->format('Y-m-d'))),
                 'undo' => route('employees.delete-status', [$employee, $row]),
             ];
         } catch (MissingStatusRefused $e) {

@@ -31,7 +31,7 @@ class ComparePayrollRun extends Command
 
     /** The codes of the daily rows: the only words of a row that are printed. */
     private const ROW_TYPES = [
-        'regular', 'absent', 'holiday', 'holiday_not_worked', 'rest_day', 'rest_day_worked', 'sil', 'before_start',
+        'regular', 'absent', 'holiday', 'holiday_not_worked', 'rest_day', 'rest_day_worked', 'sil', 'before_start', 'no_status',
     ];
 
     private const LISTS = ['earnings_breakdown', 'deductions_breakdown', 'daily_breakdown', 'holiday_earnings_detail', 'adjustment_lines'];

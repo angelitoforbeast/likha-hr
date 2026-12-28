@@ -29,6 +29,7 @@ class AdjustmentMigrationTest extends AdjustmentsTestCase
         $longNote = 'Transport allowance for the outside deliveries in Pasig and Taguig, approved';
         $this->e4 = $this->employee('904', 'Employee Four', 'active');
         $this->e5 = $this->employee('905', 'Employee Five', 'active');
+        $this->giveTrainingStatus($this->e4, $this->e5);
         $this->finalRun = PayrollRun::create(['cutoff_start' => '2026-09-16', 'cutoff_end' => '2026-09-30', 'created_by' => $this->c->id, 'status' => 'draft']);
 
         // Items exist for both runs; then the schema goes back to how it is in production today.

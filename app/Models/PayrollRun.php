@@ -37,4 +37,12 @@ class PayrollRun extends Model
     {
         return $this->status === 'final';
     }
+
+    /** A draft whose cutoff ended more than one cutoff (its own number of days) ago (spec 024). */
+    public function isOldDraft(): bool
+    {
+        $days = (int) $this->cutoff_start->diffInDays($this->cutoff_end) + 1;
+
+        return !$this->isFinal() && now()->startOfDay()->gt($this->cutoff_end->copy()->addDays($days));
+    }
 }

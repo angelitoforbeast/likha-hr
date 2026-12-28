@@ -16,7 +16,7 @@ use Tests\Feature\Approvals\ApprovalsTestCase;
 /**
  * Fixtures of spec 017, on top of the Approvals ones: a draft run for Nov 11–25, 2026, a
  * shift with lunch from 14:00 to 15:00, and "Employee A" whose shift, 440.00 rate,
- * employment status and active status all start on Nov 18.
+ * and active status all start on Nov 18.
  *
  * compare() computes an employee with the calculation of 66a7bd1 and with the present one,
  * and checks on every call that the values calculated are the values saved, and that the
@@ -56,14 +56,17 @@ abstract class PayslipTestCase extends ApprovalsTestCase
 
     /* ── Records ── */
 
-    /** An employee whose active status, rate, shift and employment status start on $start. */
+    /**
+     * An employee whose active status, rate and shift start on $start. The employment status covers
+     * the whole year, so the cases of spec 017 before the start date stay paid (spec 024).
+     */
     protected function hire(string $zktecoId, string $name, string $start = self::START, float $rate = 440.00): Employee
     {
         $employee = Employee::create(['zkteco_id' => $zktecoId, 'full_name' => $name, 'status' => 'active']);
         $this->rate($employee, $rate, $start);
         $this->insert('employee_shift_assignments', ['employee_id' => $employee->id, 'shift_id' => $this->lateLunch->id, 'effective_date' => $start]);
         $this->insert('employee_status_history', [
-            'employee_id' => $employee->id, 'employment_status_id' => DB::table('employment_statuses')->value('id'), 'effective_from' => $start,
+            'employee_id' => $employee->id, 'employment_status_id' => DB::table('employment_statuses')->value('id'), 'effective_from' => '2026-01-01',
         ]);
         $this->activeFrom($employee, $start);
 

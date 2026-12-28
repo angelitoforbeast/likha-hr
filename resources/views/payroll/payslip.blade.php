@@ -287,7 +287,8 @@
             @foreach($breakdown as $bd)
                 @php
                     $isNotCounted = ($bd['not_counted'] ?? false);
-                    $isBeforeStart = (($bd['type'] ?? '') === 'before_start');
+                    // A day that is not counted at all: before the start date, or without an employment status.
+                    $isBeforeStart = in_array($bd['type'] ?? '', ['before_start', 'no_status'], true);
                     $bdMinutes = $minutes->row($bd);
                     $rowClass = '';
                     $rowStyle = '';
@@ -314,6 +315,7 @@
                         'holiday_not_worked' => '<i class="bi bi-star text-warning"></i> Holiday (not worked)',
                         'absent' => $bdMinutes['missing'] > 0 ? 'Missing punch' : 'Absent',
                         'before_start' => 'Before start',
+                        'no_status' => 'No status',
                         'sil' => '<i class="bi bi-cup-hot text-info"></i> ' . ((float) ($bd['sil_days'] ?? 1) < 1 ? 'SIL ½' : 'SIL'),
                         default => 'Regular',
                     };

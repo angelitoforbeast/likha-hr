@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\EmployeeActiveStatus;
 use App\Models\EmployeeShiftAssignment;
 use App\Models\EmployeeStatusHistory;
+use App\Models\EmploymentStatus;
 use App\Models\Holiday;
 use App\Models\RestDayPattern;
 use App\Models\Shift;
@@ -103,14 +104,26 @@ class ScheduleResolver
             ?? $holidays->first(fn ($h) => $h->recurring && $h->date->month === $date->month && $h->date->day === $date->day);
     }
 
-    /** Holiday eligibility from the employment status of the date; no status means eligible. */
-    public function isHolidayEligible(Employee $employee, string $date): bool
+    /**
+     * The employment status of the employee on the date: the status history row whose range
+     * holds the date, the most recently started one first. Null when no row covers the date
+     * (no rows at all, or a gap after a row ended).
+     */
+    public function employmentStatusFor(Employee $employee, string $date): ?EmploymentStatus
     {
         $this->check($employee, $date);
         $history = self::effectiveRows($this->rows('statusHistory')->get($employee->id, collect()), $date, 'effective_from')->first();
-        $status = $history?->employmentStatus;
 
-        return $status ? (bool) $status->holiday_eligible : true;
+        return $history?->employmentStatus;
+    }
+
+    /**
+     * Holiday eligibility from the employment status of the date. Spec 019: a date without
+     * a covering status row is not eligible; HR sets the status.
+     */
+    public function isHolidayEligible(Employee $employee, string $date): bool
+    {
+        return (bool) $this->employmentStatusFor($employee, $date)?->holiday_eligible;
     }
 
     /** The SIL application of the employee on the date. Only applied (approved) SIL has a row. */
@@ -139,7 +152,8 @@ class ScheduleResolver
      * inactive, then approved SIL (the calendar shows SIL over a rest day), then a day
      * off or rest day (payroll counts a rest day before a holiday), then a holiday the
      * employee is eligible for (payroll treats a holiday as a working day for an
-     * employee who is not), else scheduled on the shift of the date.
+     * employee who is not, or who has no employment status on the date), else scheduled
+     * on the shift of the date.
      *
      * @return array{scheduled: bool, reason: ?string, shift: ?Shift, holiday: ?Holiday}
      */

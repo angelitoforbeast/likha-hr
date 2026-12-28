@@ -43,6 +43,7 @@ abstract class OvernightTestCase extends ApprovalsTestCase
     protected function warehouseEmployee(string $zktecoId, string $name): Employee
     {
         $employee = $this->employee($zktecoId, $name, 'active');
+        $this->giveTrainingStatus($employee);
         $employee->update(['default_shift_id' => $this->warehouse->id]);
         DB::table('employee_rates')->where('employee_id', $employee->id)->update(['daily_rate' => 718.00]);
 

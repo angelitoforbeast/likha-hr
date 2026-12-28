@@ -88,6 +88,9 @@ class FeedScheduleTest extends ScheduleFeedTestCase
         $this->insert('holidays', ['date' => '2020-10-09', 'name' => 'Recurring Test Day', 'type' => 'special', 'recurring' => true]);
         $statusId = $this->insert('employment_statuses', ['name' => 'Trainee (test)', 'holiday_eligible' => false]);
         $this->insert('employee_status_history', ['employee_id' => $trainee->id, 'employment_status_id' => $statusId, 'effective_from' => '2026-01-01']);
+        // Holiday-eligible: since spec 019 an employee without a status row is not.
+        $eligibleId = $this->insert('employment_statuses', ['name' => 'Regular (test)', 'holiday_eligible' => true]);
+        $this->insert('employee_status_history', ['employee_id' => $e->id, 'employment_status_id' => $eligibleId, 'effective_from' => '2026-01-01']);
 
         $response = $this->week();
         $entry = $this->entry($response, $e, '2026-10-07');

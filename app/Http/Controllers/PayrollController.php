@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\CutoffRule;
 use App\Models\Department;
+use App\Models\Employee;
 use App\Models\FeaturePermission;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
+use App\Services\MissingStatusService;
 use App\Services\PayrollMinutes;
 use App\Services\PayrollRunRefused;
 use App\Services\PayrollService;
@@ -152,6 +154,10 @@ class PayrollController extends Controller
             $run->cutoff_end->format('Y-m-d')
         );
 
+        // Spec 024: who is not paid because no employment status covers the days. It warns;
+        // finalize stays allowed.
+        $withoutStatus = $run->isFinal() ? null : $this->withoutStatusOf($run);
+
         // The edit modal works on the master lines (not the snapshot), so it always shows what
         // a save will change; names used before are offered while typing.
         $adjustmentsReady = PayrollAdjustment::ready();
@@ -162,7 +168,7 @@ class PayrollController extends Controller
         )->map(fn ($rows) => PayrollAdjustment::forModal($rows));
         $adjustmentNames = $canEdit ? PayrollAdjustment::nameSuggestions() : collect();
 
-        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
+        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'withoutStatus', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
     }
 
     /**
@@ -321,7 +327,10 @@ class PayrollController extends Controller
             }
 
             $rows = PayrollAdjustment::rowsFor($item->employee_id, $cutoffStart, $cutoffEnd);
-            $lines = PayrollAdjustment::snapshot($rows);
+            // Spec 024: held while no employment status covers the cutoff; a recompute after the
+            // status is set adds them.
+            $held = PayrollItem::notPaidWithoutStatus($item->daily_breakdown);
+            $lines = $held ? null : PayrollAdjustment::snapshot($rows);
             $adjustments = PayrollAdjustment::sumOf($lines);
 
             // Final Pay = Gross Pay + Earnings - Deductions + Adjustments
@@ -341,7 +350,7 @@ class PayrollController extends Controller
                 'notes'            => PayrollAdjustment::notesFor($rows),
             ]);
 
-            return ['rows' => $rows, 'adjustments' => $adjustments, 'final_pay' => max(0, $finalPay)];
+            return ['rows' => $rows, 'adjustments' => $adjustments, 'final_pay' => max(0, $finalPay), 'held' => $held && PayrollAdjustment::snapshot($rows) !== null];
         });
 
         if ($result === null) {
@@ -356,6 +365,7 @@ class PayrollController extends Controller
             'adjustments' => number_format($result['adjustments'], 2, '.', ''),
             'final_pay'   => number_format($result['final_pay'], 2),
             'lines'       => PayrollAdjustment::forModal($result['rows']),
+            'held'        => $result['held'] ? PayrollService::ADJUSTMENTS_HELD : null,
         ]);
     }
 
@@ -366,8 +376,12 @@ class PayrollController extends Controller
      * immutable. The master payroll_adjustments table is queried inside
      * PayrollService::computeForEmployee — so this refresh picks up the
      * current master values without the CEO having to click each item.
+     *
+     * An old draft (spec 024) that would lose pay for days without an employment status is
+     * not touched at first: the page shows who, and the recompute runs when exactly that list
+     * comes back confirmed.
      */
-    public function recompute(PayrollRun $run)
+    public function recompute(Request $request, PayrollRun $run)
     {
         $user = Auth::user();
         if (!$user || $user->role !== 'ceo') {
@@ -380,8 +394,18 @@ class PayrollController extends Controller
             return back()->with('error', PayrollAdjustment::NOT_READY);
         }
 
+        $service = new PayrollService();
+        $losses = $run->isOldDraft() ? $service->lossesWithoutStatus($run) : [];
+        $key = sha1((string) json_encode($losses));
+        if ($losses && $request->input('confirmed') !== $key) {
+            return redirect()->route('payroll.show', $run)->with('recomputeQuestion', [
+                'key'    => $key,
+                'people' => array_map(fn ($loss) => ['dates' => self::dateRanges($loss['dates'])] + $loss, $losses),
+            ]);
+        }
+
         try {
-            (new \App\Services\PayrollService())->computePayroll($run);
+            $service->computePayroll($run);
         } catch (PayrollRunRefused $e) {
             return $this->refused($run, $e);
         }
@@ -550,6 +574,84 @@ class PayrollController extends Controller
         $minutes = $this->minutesOf($items);
 
         return view('payroll.pdf', compact('run', 'items', 'minutes', 'totals'));
+    }
+
+    /**
+     * The employees of the run (whatever the list's filters) who are not paid for days that no
+     * employment status covers (spec 024), by name. "missing" goes by the statuses of this
+     * moment, each with the page where it is fixed: the Missing Status screen for someone
+     * without a status today, when this user may open it (spec 022), else the employee page.
+     * "changed" are the ones whose stored days say something else: a status changed after the
+     * compute, or the draft is from before spec 024. Only a recompute makes the two agree.
+     *
+     * @return array{missing: \Illuminate\Support\Collection, changed: \Illuminate\Support\Collection, notice: string, changedNotice: string}
+     */
+    private function withoutStatusOf(PayrollRun $run): array
+    {
+        [$from, $to] = [$run->cutoff_start->format('Y-m-d'), $run->cutoff_end->format('Y-m-d')];
+        $items = PayrollItem::with('employee')->where('payroll_run_id', $run->id)->get(['id', 'employee_id', 'daily_breakdown'])
+            ->filter(fn (PayrollItem $item) => $item->employee !== null)
+            ->sortBy(fn (PayrollItem $item) => mb_strtolower($item->employee->display_name));
+        $found = (new PayrollService())->daysWithoutStatus($items->pluck('employee'), $from, $to);
+
+        $user = Auth::user();
+        $onScreen = MissingStatusService::maySetStatus($user) || MissingStatusService::maySetInactive($user)
+            ? Employee::missingStatus()->whereIn('id', array_keys($found))->pluck('id')->all()
+            : [];
+
+        $missing = $items->filter(fn (PayrollItem $item) => isset($found[$item->employee_id]))->map(function (PayrollItem $item) use ($found, $onScreen, $from, $to) {
+            $dates = $found[$item->employee_id];
+            $first = max($from, \App\Models\EmployeeActiveStatus::startDateFor($item->employee_id) ?? $from);
+            $whole = count(array_filter($dates, fn ($date) => $date >= $first)) === max(0, (int) Carbon::parse($first)->diffInDays(Carbon::parse($to), false) + 1);
+
+            return [
+                'name'  => $item->employee->display_name,
+                'whole' => $whole,
+                'dates' => $whole ? 'whole cutoff' : self::dateRanges($dates),
+                'fix'   => in_array($item->employee_id, $onScreen, true)
+                    ? route('employees.missing-status') . '#employee-' . $item->employee_id
+                    : route('employees.edit', $item->employee_id) . '#employment-status',
+            ];
+        })->values();
+
+        $changed = $items->filter(function (PayrollItem $item) use ($found) {
+            $rows = array_filter(PayrollItem::dayRows($item->daily_breakdown), fn ($row) => ($row['type'] ?? null) === 'no_status');
+
+            return array_values(array_column($rows, 'date')) !== ($found[$item->employee_id] ?? []);
+        })->map(fn (PayrollItem $item) => $item->employee->display_name)->values();
+
+        $count = $missing->count();
+        $whole = $missing->where('whole', true)->count();
+        $who = $count . ($count === 1 ? ' employee has' : ' employees have') . ' no employment status';
+
+        return [
+            'missing' => $missing,
+            'changed' => $changed,
+            'notice'  => match (true) {
+                $count === 0      => '',
+                $whole === $count => "{$who}, so they are not paid in this payroll.",
+                default           => "{$who} on some " . ($whole > 0 ? 'or all ' : '') . 'days of this payroll, so those days are not paid.',
+            },
+            'changedNotice' => $changed->isEmpty() ? '' : 'The pay of ' . $changed->count() . ($changed->count() === 1 ? ' employee does' : ' employees do')
+                . ' not match their employment status yet. When the status is right, recompute this payroll.',
+        ];
+    }
+
+    /** Dates in order as "Nov 11, Nov 13 to Nov 15". */
+    private static function dateRanges(array $dates): string
+    {
+        $ranges = [];
+        foreach ($dates as $date) {
+            $last = array_key_last($ranges);
+            if ($last !== null && Carbon::parse($ranges[$last][1])->addDay()->format('Y-m-d') === $date) {
+                $ranges[$last][1] = $date;
+            } else {
+                $ranges[] = [$date, $date];
+            }
+        }
+        $shown = fn (string $date) => Carbon::parse($date)->format('M j');
+
+        return implode(', ', array_map(fn ($r) => $r[0] === $r[1] ? $shown($r[0]) : $shown($r[0]) . ' to ' . $shown($r[1]), $ranges));
     }
 
     /** @return \Illuminate\Support\Collection<int, PayrollMinutes> the minutes of each item, by its id */

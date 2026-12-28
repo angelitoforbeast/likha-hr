@@ -114,6 +114,24 @@ class PayrollItem extends Model
     }
 
     /**
+     * Whether these day rows pay nothing because no employment status covers a day that counts
+     * (spec 024): only "no status" rows, besides days before the start date without overtime.
+     */
+    public static function notPaidWithoutStatus(mixed $rows): bool
+    {
+        $types = array_column(array_filter(self::dayRows($rows), fn ($row) =>
+            !(($row['type'] ?? null) === 'before_start' && (int) ($row['ot'] ?? 0) === 0)), 'type');
+
+        return $types !== [] && array_unique($types) === ['no_status'];
+    }
+
+    /** The day rows of a stored daily_breakdown: an old or damaged one may be anything. */
+    public static function dayRows(mixed $rows): array
+    {
+        return array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
+    }
+
+    /**
      * The OT multiplier of a day row stored before spec 018, which has no ot_multiplier: all
      * approved overtime was paid at 1.25 then.
      */

@@ -132,6 +132,10 @@ class HalfDaySilTest extends ApprovalsTestCase
     public function test_s_015_6_half_sil_on_special_holiday(): void
     {
         DB::table('employee_rates')->where('employee_id', $this->e2->id)->update(['daily_rate' => 645.00]);
+        // Holiday-eligible on the date: since spec 019 an employee without a status row is not.
+        $stamp = ['created_at' => '2026-01-01 09:00:00', 'updated_at' => '2026-01-01 09:00:00'];
+        $status = DB::table('employment_statuses')->insertGetId(['name' => 'Eligible (test)', 'holiday_eligible' => true] + $stamp);
+        DB::table('employee_status_history')->insert(['employee_id' => $this->e2->id, 'employment_status_id' => $status, 'effective_from' => '2026-01-01'] + $stamp);
         DB::table('holidays')->insert([
             'date' => '2026-10-09', 'name' => 'Special Day', 'type' => 'special', 'recurring' => false,
             'created_at' => '2026-01-01 09:00:00', 'updated_at' => '2026-01-01 09:00:00',

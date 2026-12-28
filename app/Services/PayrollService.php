@@ -53,6 +53,12 @@ class PayrollService
     protected float $regularHolidayNotWorkedRate = 1.00; // 100% if not worked (paid)
     protected float $specialHolidayWorkedRate = 1.30;    // 130% if worked
 
+    /** Spec 024: the warning on a day no employment status covers. */
+    public const NO_STATUS_WARNING = 'Days without an employment status are not paid. Set the status.';
+
+    /** Spec 024: said when a person who is not paid at all has adjustments. */
+    public const ADJUSTMENTS_HELD = 'The adjustments are kept. They are added when the status is set and this payroll is recomputed.';
+
     /**
      * Compute payroll items for a payroll run: saves exactly what calculateRun() gives.
      * Only for a draft, one compute at a time (see lockDraft).
@@ -140,6 +146,11 @@ class PayrollService
      *
      * For non-eligible employees: holidays are treated as regular working days.
      *
+     * Employment status (spec 024): a date that no status covers is not paid and not counted
+     * in any way; its row says "No status" and warns. When no day of the cutoff is left to
+     * count, fixed benefits and deductions are left out too and the adjustments are held. A
+     * recompute after the status is set pays everything.
+     *
      * Start date (spec 017): a date before it counts, as any date, only when it has payable
      * minutes. Any other date before it is not required, absent, a holiday, a rest day or
      * SIL; only overtime approved on it is still paid.
@@ -193,8 +204,20 @@ class PayrollService
             }
         }
 
+        // Spec 024: the dates no employment status covers. Nothing below sees their attendance;
+        // it is only shown on their rows.
+        $withoutStatus = array_flip($this->daysWithoutStatus([$employee], $startStr, $endStr)[$employee->id] ?? []);
+        $unpaidAttendance = collect();
+        if ($withoutStatus) {
+            $beforeStart = array_diff_key($beforeStart, $withoutStatus);
+            [$unpaidAttendance, $attendanceDays] = $attendanceDays->partition(
+                fn ($day) => isset($withoutStatus[$day->work_date->format('Y-m-d')])
+            );
+            $unpaidAttendance = $unpaidAttendance->keyBy(fn ($day) => $day->work_date->format('Y-m-d'));
+        }
+
         // 3. Compute required mandays
-        $mandaysData = $employee->computeRequiredMandays($startStr, $endStr, $beforeStart);
+        $mandaysData = $employee->computeRequiredMandays($startStr, $endStr, $beforeStart + $withoutStatus);
         $requiredMandays = $mandaysData['required_mandays'];
 
         // SIL applications in this cutoff — SIL days are paid as regular working days without
@@ -204,7 +227,7 @@ class PayrollService
             ->get()
             ->keyBy(fn ($s) => $s->sil_date->format('Y-m-d'));
         $silLeftOut = $silDatesInPeriod->intersectByKeys($beforeStart);
-        $silDatesInPeriod = $silDatesInPeriod->diffKeys($beforeStart);
+        $silDatesInPeriod = $silDatesInPeriod->diffKeys($beforeStart + $withoutStatus);
 
         // Build a set of dates that have attendance
         $attendanceDateSet = [];
@@ -578,6 +601,11 @@ class PayrollService
 
             if (isset($breakdownDateSet[$dStr])) continue;
 
+            if (isset($withoutStatus[$dStr])) {
+                $dailyBreakdown[] = $this->noStatusRow($dStr, $unpaidAttendance->get($dStr));
+                continue;
+            }
+
             if (isset($beforeStart[$dStr])) {
                 $dailyBreakdown[] = $this->beforeStartRow($dStr);
                 continue;
@@ -618,7 +646,7 @@ class PayrollService
         // Work before the start date, and pay the old rule gave on a date now left out: HR
         // must see both. A holiday with attendance paid nothing without payable minutes.
         $startText = $startDate === null ? '' : 'before start date (' . Carbon::parse($startDate)->format('M d') . ')';
-        $holidaysLeftOut = array_diff_key(array_flip($mandaysData['left_out_regular_holiday_dates']), $attendanceDateSet);
+        $holidaysLeftOut = array_diff_key(array_flip($mandaysData['left_out_regular_holiday_dates']), $attendanceDateSet, $withoutStatus);
         foreach ($dailyBreakdown as $i => $row) {
             if (isset($workedBeforeStart[$row['date']])) {
                 $dailyBreakdown[$i]['warnings'][] = "Worked {$startText}. Check the start date.";
@@ -629,7 +657,12 @@ class PayrollService
             if (isset($holidaysLeftOut[$row['date']])) {
                 $dailyBreakdown[$i]['warnings'][] = "Holiday {$startText} is not paid. Check the start date.";
             }
+            if (isset($withoutStatus[$row['date']])) {
+                $dailyBreakdown[$i]['warnings'][] = self::NO_STATUS_WARNING;
+            }
         }
+        // Spec 024: no day of the cutoff counts, so nothing is paid and nothing is taken.
+        $notPaid = PayrollItem::notPaidWithoutStatus($dailyBreakdown);
 
         // 5. Check each holiday date to determine worked vs not worked
         // Note: holiday dates returned by computeRequiredMandays are already filtered
@@ -749,7 +782,7 @@ class PayrollService
         // 11. Compute Earnings (holiday premiums + benefits with category = 'earning')
         $earningsBreakdown = [];
         $totalEarnings = 0;
-        $activeBenefits = $employee->getActiveBenefitsForDate($endStr);
+        $activeBenefits = $notPaid ? collect() : $employee->getActiveBenefitsForDate($endStr);
 
         // --- Holiday Pay Earnings (for eligible employees) ---
         // DOUBLE PAY APPROACH: Holiday worked = pro-rated premium (same as basic pay portion)
@@ -924,6 +957,10 @@ class PayrollService
             $run->cutoff_end->format('Y-m-d')
         );
         $adjustmentLines  = PayrollAdjustment::snapshot($adjustmentRows);
+        if ($notPaid && $adjustmentLines !== null) {
+            $adjustmentLines = null;
+            $dailyBreakdown[array_search('no_status', array_column($dailyBreakdown, 'type'), true)]['warnings'][] = self::ADJUSTMENTS_HELD;
+        }
         $adjustmentAmount = PayrollAdjustment::sumOf($adjustmentLines);
         $adjustmentNotes  = PayrollAdjustment::notesFor($adjustmentRows);
 
@@ -973,6 +1010,17 @@ class PayrollService
             'late' => 0, 'early' => 0, 'undertime' => 0, 'ot' => 0,
             'amount' => 0,
         ];
+    }
+
+    /** The row of a date no employment status covers (spec 024): the punches, and nothing counted. */
+    protected function noStatusRow(string $date, ?AttendanceDay $day): array
+    {
+        $row = ['type' => 'no_status', 'status' => 'No status'] + $this->beforeStartRow($date);
+        foreach (['time_in', 'lunch_out', 'lunch_in', 'time_out'] as $punch) {
+            $row[$punch] = $day?->{$punch}?->format('H:i');
+        }
+
+        return $row;
     }
 
     /**
@@ -1049,6 +1097,73 @@ class PayrollService
         }
 
         return round(($minutes / 60 / $this->standardHoursPerDay) * $dailyRate, 2);
+    }
+
+    /**
+     * The dates of the period that no employment status covers, for each employee: they are not
+     * paid until HR sets the status (spec 024). Before the start date only a date with work or
+     * approved overtime is one: nothing is paid on the others anyway (spec 017). The payroll
+     * day rows and the run page both ask this, so the two agree.
+     *
+     * @param iterable<Employee> $employees
+     * @return array<int, string[]> employee id => the dates, for the employees with at least one
+     */
+    public function daysWithoutStatus(iterable $employees, string $from, string $to): array
+    {
+        $employees = collect($employees);
+        $schedule = new ScheduleResolver($employees, $from, $to);
+        $period = array_map(fn ($day) => $day->format('Y-m-d'), CarbonPeriod::create($from, $to)->toArray());
+
+        $found = [];
+        foreach ($employees as $employee) {
+            $dates = array_filter($period, fn (string $date) => $schedule->employmentStatusFor($employee, $date) === null);
+            $startDate = $dates ? EmployeeActiveStatus::startDateFor($employee->id) : null;
+            if ($startDate !== null && $startDate > min($dates)) {
+                $worked = AttendanceDay::where('employee_id', $employee->id)
+                    ->whereBetween('work_date', [$from, $to])
+                    ->where(fn ($q) => $q->where('payable_work_minutes', '>', 0)->orWhere('approved_overtime_minutes', '>', 0))
+                    ->pluck('work_date')
+                    ->map(fn ($date) => Carbon::parse($date)->format('Y-m-d'))
+                    ->all();
+                $dates = array_filter($dates, fn (string $date) => $date >= $startDate || in_array($date, $worked, true));
+            }
+            if ($dates) {
+                $found[$employee->id] = array_values($dates);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Who would lose pay in a recompute of this draft for days without an employment status
+     * (spec 024), by name: the stored item pays such a day, or the net pay becomes lower. It
+     * only reads.
+     *
+     * @return list<array{id: int, name: string, dates: string[], from: float, to: float}>
+     */
+    public function lossesWithoutStatus(PayrollRun $run): array
+    {
+        $items = PayrollItem::with('employee')->where('payroll_run_id', $run->id)->get()->filter(fn ($item) => $item->employee !== null);
+        $found = $this->daysWithoutStatus($items->pluck('employee'), $run->cutoff_start->format('Y-m-d'), $run->cutoff_end->format('Y-m-d'));
+        if (!$found) {
+            return [];
+        }
+
+        $calculated = $this->calculateRun($run);
+        $losses = [];
+        foreach ($items as $item) {
+            $dates = $found[$item->employee_id] ?? [];
+            [$from, $to] = [round((float) $item->final_pay, 2), round((float) ($calculated[$item->employee_id]['final_pay'] ?? 0), 2)];
+            $paid = array_filter(PayrollItem::dayRows($item->daily_breakdown), fn ($row) => in_array($row['date'] ?? null, $dates, true)
+                && (float) ($row['amount'] ?? 0) + (float) ($row['ot_amount'] ?? 0) > 0);
+            if ($dates && ($paid || $to < $from)) {
+                $losses[] = ['id' => $item->employee_id, 'name' => $item->employee->display_name, 'dates' => $dates, 'from' => $from, 'to' => $to];
+            }
+        }
+        usort($losses, fn ($a, $b) => mb_strtolower($a['name']) <=> mb_strtolower($b['name']) ?: $a['id'] <=> $b['id']);
+
+        return $losses;
     }
 
     /**

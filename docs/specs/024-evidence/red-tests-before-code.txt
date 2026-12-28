@@ -1,0 +1,30 @@
+ ✘ S-024.4.1 each row knows the days the person came in, without days in a final cutoff or under an earlier status
+ ✘ S-024.4.2 saving a later "Since" says how many days will not be paid; an early one says nothing
+ ✘ S-024.1.1 no status on any day: nothing is paid or deducted, and every day says why, with its punches
+ ✘ S-024.1.2 after the status is set, a recompute pays what a twin who always had it gets, adjustments included
+ ✘ S-024.1.3 adjustments of an unpaid person are held and stay saved, also one saved meanwhile
+ ✘ S-024.2.1 a gap, a late start and an ended status: only the covered days are paid, the others warn
+ ✘ S-024.2.2 some paid days: a fixed deduction and a fixed benefit in full, rice only for the paid days
+ ✘ S-024.2.3 a regular holiday, SIL, a rest day and overtime inside a gap: not paid and not counted
+ ✘ S-024.2.4 two rates in the cutoff: the paid days at their own rates
+ ✘ S-024.2.5 before the start date: not worked is as before without a new warning; worked without a status is not paid
+ ✘ S-024.3.4 payroll:compare shows the new day type and writes nothing
+ ✔ S-019-4 holidays covered by a Probationary or Regular row: premiums and spec 018 OT as today, no warning
+ ✔ S-019-5 holidays covered by a Training, Hybrid or Independent Contract row: not eligible as today, no missing-status warning
+ ✘ S-019-6 holiday before the start date: the before-start rows and warnings as before, no missing-status warning on top
+ ✔ S-019 one rule: ScheduleResolver, Employee, the required mandays and the schedule all say not eligible without a covering row
+ ✘ S-024.3.1 nobody has a status in the whole cutoff: the count, each name and Fix now, on top of the page
+ ✘ S-024.3.1 some days only: the sentence says so, with the dates
+ ✔ S-024.3.1 every day covered: nothing is shown
+ ✘ S-024.3.1 Fix now leads to the Missing Status screen for no status now, to the employee page for a gap in the past or an inactive person, and to a page the user may open
+ ✘ S-024.3.2 a status set after the compute: the page asks for a recompute, and after it shows nothing
+ ✘ S-024.3.3 finalize repeats the count and goes through; a final run shows nothing and never changes
+Tests: 21, Assertions: 943, Errors: 3, Failures: 14.
+
+The old draft question (added later), before its code:
+ ✘ S-024.5.1 an old draft: the recompute changes nothing and shows who would lose pay, with the days and both amounts
+ ✘ S-024.5.2 confirmed: recomputed. A wrong confirmation, or one for another list, asks again
+ ✔ S-024.5.3 no question for a draft that ended one cutoff ago or less, when nobody loses pay, or when the days were not paid before
+ ✘ S-024.5.3 the first day it is asked is one whole cutoff after the end
+ ✘ S-024.5.4 a loss is shown also when other changes raise the net pay, and for an item without day rows
+Tests: 5, Assertions: 25, Failures: 4.

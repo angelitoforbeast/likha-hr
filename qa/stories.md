@@ -663,6 +663,38 @@ As HR, we want every place to show the overtime that was paid, and to see what a
 | S-018.2.2 | happy | `payroll:compare` on a draft computed before 018 lists only the eligible employee with holiday OT: ot_pay, gross, net and the changed days; ordinary OT and not-eligible employees are not listed; nothing is written | `HolidayOtScreensTest::test_s_018_2_2_compare` | Passed · 2026-12-14 · auto |
 | S-018.3 | negative | Given the existing suites, then they pass | full suite: 569 tests (555 at d5c4d2f), one process; the one failure is the date-bound S-10.1, failing at d5c4d2f too | Passed · 2026-12-14 · auto |
 
+## Slice 019 – A day without an employment status is not holiday-eligible, and payroll warns about it
+
+Slice 019: 5 passed, 0 failed, 0 blocked, 0 skipped. The cases about the pay of a day without a status are replaced by slice 024.
+
+Tests live in `tests/Feature/NoStatus/`, on the fixtures of Slice 017 (run Nov 11–25, 2026). Every employee is made up, at 645.00 since January with no start date unless a case gives one. "No status" means no `employee_status_history` row covers the date: none at all, or a gap after a row ended. Most cases compare such an employee with a twin who has a Regular (eligible) row and the same punches. The warning is "No employment status on this date, so the holiday is not paid. Set the employee's status."
+
+### S-019.1 No status on a holiday: not eligible, and the day says so (P1)
+As the owner, I want a holiday without an employment status not paid as a holiday, and HR told on the day, so that HR fills in the status.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-019-1 | happy | Regular holiday not worked, no status rows: the day is absent, no Holiday Pay (the twin gets 645.00, the only difference in net pay), the row has the warning; the payslip shows it and the CSV says "Needs check: …" once | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019-2 | happy | Regular holiday worked with 60 approved minutes, no status rows: paid as an ordinary day, no 2.00 premium, OT 100.78 at 1.25; the warning on the row; net pay 753.85 below the twin | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019-3 | happy | Special day worked after a Training row ended with nothing after it: no 30% premium, the warning; a holiday inside the Training row has no warning; a gap between Training and Regular rows warns only in the gap, and a holiday under the Regular row is paid | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019-4 | negative | Holidays under a Probationary or Regular row: premiums, Holiday Pay and spec 018 OT (2.6 / 1.69) as before, net 3,119.39; no warning | `NoStatusPayTest::test_s_019_4_eligible_status_unchanged` | Passed · 2026-12-15 · auto |
+| S-019-5 | negative | Holidays under a Training, Hybrid or Independent Contract row (not eligible): no holiday pay as before and no missing-status warning | `NoStatusPayTest::test_s_019_5_not_eligible_status_no_warning` | Passed · 2026-12-15 · auto |
+| S-019-6 | edge | Holidays before the start date: the before-start rows and the "Holiday before start date" warning as before, with or without a status row; no missing-status warning on them; from the start date on, a holiday without a status warns. A day worked before the start date without a status: S-024.2.5 | `NoStatusPayTest::test_s_019_6_holiday_before_start` | Passed · 2026-12-29 · auto |
+| S-019-8 | negative | No holiday in the cutoff: the employee without a status is paid exactly as the twin, field by field and day by day, with no warning | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019.1.9 | edge | One rule: ScheduleResolver, `Employee::isHolidayEligibleForDate`, the required mandays and the schedule (`resolve`, used by the staff schedule feed) all say not eligible without a covering row | `NoStatusPayTest::test_s_019_one_rule_for_every_caller` | Passed · 2026-12-15 · auto |
+| S-019.1.10 | happy | `payroll:compare` on a draft computed while the holiday was paid lists only that employee (total earnings 645.00 → 0.00, the day holiday_not_worked → absent, the new warning) and writes nothing | replaced by slice 024 | Retired · 2026-12-29 |
+
+### S-019.2 The run page lists who is missing a status (P1)
+As HR, I want the draft run to tell me who has no status on a holiday, so that I set it before finalizing.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-019-7 | happy | A draft with two such employees: "2 employees have no employment status on a holiday in this period. Their holiday is not paid until the status is set.", each name linked to the page where it is fixed, with the dates; employees with a status and one whose holiday is before the start date are not listed; the finalize confirmation says it too; finalize still goes through | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019-7 | edge | The link: no status today -> their row on the Missing Status screen (022); a gap in the past, an inactive employee, or a user who may not open that screen -> the Employment Status card of the employee page | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019-7 | happy | One employee: "1 employee has …" | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019-7 | negative | Every holiday covered, or no holiday in the period: nothing is shown | replaced by slice 024 | Retired · 2026-12-29 |
+| S-019.3 | negative | Given the existing suites, then they pass | full suite: see `docs/specs/019-evidence/full-suite-after.txt` | Passed · 2026-12-15 · auto |
+
 ## Slice 020 – An overtime request carries photo proof
 
 Slice 020: 22 passed, 0 failed, 0 blocked, 0 skipped
@@ -750,6 +782,60 @@ As HR, I want to be told who has no employment status and fix it right there, so
 | S-022.5.1 | negative | Neither fix changes a stored draft or attendance; a recompute gives the same as after the employee page's own save | `ScreenTest::test_s_022_5_1_pay_as_after_the_employee_page` | Passed · 2026-12-29 · auto |
 | S-022.5.2 | happy | Attendance in a draft, or after the last final payroll: the row warns that the last days may not be paid yet | `ScreenTest::test_s_022_5_2_warns_when_the_last_pay_may_be_open` | Passed · 2026-12-29 · auto |
 
+## Slice 024 – Without an employment status there is no pay
+
+Slice 024: 19 passed, 0 failed, 0 blocked, 0 skipped
+
+Tests live in `tests/Feature/NoStatus/` and `tests/Feature/MissingStatus/LateSinceTest.php`. Every employee is made up.
+
+### S-024.1 No status in the whole cutoff: no pay until it is set (P1)
+As the owner, I want nobody paid without an employment status, and nothing lost once HR sets it.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-024.1.1 | happy | Worked days, overtime, a holiday, SIL, benefits and deductions: every amount is 0, nothing is deducted, every day says "No status" with the warning and its punches | `NoPayTest::test_s_024_1_1_no_status_no_pay` | Passed · 2026-12-29 · auto |
+| S-024.1.2 | happy | The status is set and the draft recomputed: the same item as a twin who always had it, adjustments included | `NoPayTest::test_s_024_1_2_recompute_pays_everything` | Passed · 2026-12-29 · auto |
+| S-024.1.3 | edge | Adjustments are held with a warning, also one saved meanwhile; the saved lines stay | `NoPayTest::test_s_024_1_3_adjustments_are_held` | Passed · 2026-12-29 · auto |
+
+### S-024.2 Only the covered days are paid (P1)
+As the owner, I want a day without a status left out of the pay, and the other days paid as always.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-024.2.1 | happy | A gap, a late start and an ended status: only the covered days are paid, the others warn | `NoPayTest::test_s_024_2_1_only_covered_days` | Passed · 2026-12-29 · auto |
+| S-024.2.2 | edge | Some paid days: fixed deduction and fixed benefit in full, rice only for the paid days | `NoPayTest::test_s_024_2_2_fixed_items` | Passed · 2026-12-29 · auto |
+| S-024.2.3 | edge | A regular holiday, SIL, a rest day and overtime in a gap: not paid, not counted | `NoPayTest::test_s_024_2_3_everything_in_a_gap` | Passed · 2026-12-29 · auto |
+| S-024.2.4 | edge | Two rates in the cutoff: the paid days at their own rates | `NoPayTest::test_s_024_2_4_two_rates` | Passed · 2026-12-29 · auto |
+| S-024.2.5 | edge | Before the start date: not worked is as before; worked without a status is not paid | `NoPayTest::test_s_024_2_5_before_the_start_date` | Passed · 2026-12-29 · auto |
+| S-024.2.6 | negative | A status on every day: pay as before, no warning | `NoStatusPayTest::test_s_019_4_*`, `test_s_019_5_*` | Passed · 2026-12-29 · auto |
+
+### S-024.3 The run page names who is not paid (P1)
+As HR, I want to see who is not paid and why before I finalize.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-024.3.1 | happy | On top: the count, each name with its days or "whole cutoff", and Fix now to the page where it is fixed; nothing when every day is covered | `NoStatusRunPageTest::test_s_024_3_1_*` (4 tests) | Passed · 2026-12-29 · auto |
+| S-024.3.2 | happy | A status set after the compute: the page asks for a recompute, and after it shows nothing | `NoStatusRunPageTest::test_s_024_3_2_recompute_after_the_fix` | Passed · 2026-12-29 · auto |
+| S-024.3.3 | happy | Finalize repeats the count and goes through; a final run shows nothing and never changes | `NoStatusRunPageTest::test_s_024_3_3_finalize` | Passed · 2026-12-29 · auto |
+| S-024.3.4 | happy | `payroll:compare` shows the new day type and writes nothing | `NoPayTest::test_s_024_3_4_compare` | Passed · 2026-12-29 · auto |
+
+### S-024.4 A status that starts too late says what it costs (P1)
+As HR, I want to be told when the first day I choose leaves worked days unpaid.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-024.4.1 | happy | Each row knows the days the person came in, without days in a final cutoff or under an earlier status; the note follows the date | `LateSinceTest::test_s_024_4_1_the_days_of_a_row`; the note looked at in a browser | Passed · 2026-12-29 · auto |
+| S-024.4.2 | happy | After the save the message says how many days will not be paid; an early "Since" says nothing | `LateSinceTest::test_s_024_4_2_said_after_the_save` | Passed · 2026-12-29 · auto |
+
+### S-024.5 An old draft asks before it lowers a pay (P1)
+As the owner, I want no old payroll lowered by accident.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-024.5.1 | happy | Recompute of an old draft: nothing changes; who loses pay, the days and both amounts are shown | `OldDraftTest::test_s_024_5_1_asks_first` | Passed · 2026-12-29 · auto |
+| S-024.5.2 | negative | Confirmed: recomputed. A wrong confirmation, or one for another list: asked again | `OldDraftTest::test_s_024_5_2_confirmed` | Passed · 2026-12-29 · auto |
+| S-024.5.3 | edge | Not asked for a draft that ended one cutoff ago or less, or without a loss; asked from the day after | `OldDraftTest::test_s_024_5_3_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-024.5.4 | edge | A loss hidden by a higher net pay, and an item without day rows, are shown too | `OldDraftTest::test_s_024_5_4_hidden_losses` | Passed · 2026-12-29 · auto |
 
 ## Slice 023 – HR checks the payroll Excel against a run, and creates one, without seeing the pay
 
@@ -812,6 +898,8 @@ As HR, I want to upload the payroll Excel and be told who is not the same and wh
 - [ ] S-017.4 After deploy and before anyone recomputes: run `payroll:compare` on the chosen draft and review every pay difference; then HR recomputes and reviews the pay (production)
 - [ ] S-017.1 After that recompute, the payslip and print layout of one employee with a warning and one with a missing punch, with the site's real styles (production)
 - [ ] S-018.2 After deploy and before anyone recomputes: `payroll:compare` on the drafts with Nov 2 and Nov 30 lists the holiday OT of the 11 employees (100.78 → 136.26 and → 209.63 each) and nothing else from 018; then one payslip with holiday OT, with the site's real styles (production)
+- [ ] S-024.3 After deploy: the run page of a draft with a gap shows the name and the days; HR sets the status, the CEO recomputes, the notice is gone (production)
+- [ ] S-024.5 Recompute on a draft from before Nov 11 asks first and names who loses pay; press "Keep it as it is" (production)
 - [ ] S-020.1 On a real Android phone and a real iPhone: Add photos (gallery) and Take photo (camera) in the overtime box, send, and the CEO opens the photos large on a phone (production, after release)
 - [ ] S-020.1 On a computer: a real screenshot pasted with Ctrl+V in the overtime box (production, after release)
 - [ ] S-020.4 The Menu button on a phone, on the pages HR uses (production, after release)

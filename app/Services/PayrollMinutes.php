@@ -30,7 +30,7 @@ final class PayrollMinutes
     public int $missing = 0;
     public int $missingDays = 0;
 
-    /** @var string[] what HR must check about this employee's start date */
+    /** @var string[] what HR must check: the start date (spec 017), a day without an employment status (spec 024) */
     public array $warnings = [];
 
     /** The employee starts after the whole cutoff: no day of it counts. */

@@ -24,6 +24,7 @@ class NewHireRateTest extends RatesTestCase
         parent::setUp();
 
         $this->hire = $this->employee('914', 'New Hire', 'active');
+        $this->giveTrainingStatus($this->hire);
         DB::table('employee_rates')->where('employee_id', $this->hire->id)
             ->update(['daily_rate' => 440.00, 'effective_date' => self::HIRED]);
     }

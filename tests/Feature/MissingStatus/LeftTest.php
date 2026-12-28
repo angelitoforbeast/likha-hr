@@ -20,6 +20,9 @@ class LeftTest extends MissingStatusTestCase
         $this->assertStringContainsString('value="2026-11-20"', $this->rowOf($this->page($this->h), $ana), 'filled in with the last attendance');
 
         $this->left($this->h, [$ana->id => '2026-11-20'])->assertRedirect(self::PAGE)->assertSessionHasNoErrors();
+        $html = $this->page($this->h);
+        $this->assertStringContainsString('Saved. Ana Sample is now inactive. Last day: Nov 20, 2026.', $this->text($html));
+        $this->assertNull($this->rowOf($html, $ana));
         $this->actingAs($this->h)->post("/employees/{$twin->id}/add-active-status", [
             'status' => 'inactive', 'effective_from' => '2026-11-21', 'effective_until' => '', 'remarks' => 'Does not work here. Last day: Nov 20, 2026.',
         ]);
@@ -36,9 +39,6 @@ class LeftTest extends MissingStatusTestCase
 
         $this->assertTrue(ScheduleResolver::forEmployee($ana, '2026-11-20')->isActive($ana, '2026-11-20'));
         $this->assertFalse(ScheduleResolver::forEmployee($ana, '2026-11-21')->isActive($ana, '2026-11-21'));
-        $html = $this->page($this->h);
-        $this->assertStringContainsString('Saved. Ana Sample is now inactive. Last day: Nov 20, 2026.', $this->text($html));
-        $this->assertNull($this->rowOf($html, $ana));
         $this->assertNull($this->menuCount($this->h));
     }
 
@@ -145,6 +145,7 @@ class LeftTest extends MissingStatusTestCase
 
         $this->actingAs($this->h)->from(self::PAGE)->post(self::PAGE . '/left', [
             'employees' => [$ana->id, $ben->id, $cid->id, 99999],
+            'ticked'    => [$ana->id, $ben->id, $cid->id],
             // Dan's day is typed but Dan is not ticked.
             'last_day'  => [$ana->id => '2026-06-01', $ben->id => '2026-07-15', $cid->id => '2026-08-01', $dan->id => '2026-02-02'],
         ])->assertSessionHasErrors("row.{$cid->id}");
@@ -185,5 +186,26 @@ class LeftTest extends MissingStatusTestCase
         $this->assertSame('active', $this->statusOf($ana));
         $this->assertCount(1, $this->rowsOf('employee_active_statuses', $ana));
         $this->assertSame(1, $this->menuCount($this->h));
+    }
+
+    public function test_s_022_3_7_undo_one_of_several(): void
+    {
+        [$ana, $ben, $cid] = array_map(fn ($n) => $this->person($n), ['Ana Sample', 'Ben Sample', 'Cid Sample']);
+        $this->left($this->h, [$ana->id => '2026-05-01', $ben->id => '2026-05-02', $cid->id => '2026-05-03']);
+        $links = function (): array {
+            preg_match_all('/<form[^>]*action="([^"]+\/active-status\/\d+)"/', $this->page($this->h), $m);
+
+            return $m[1];
+        };
+        $this->assertCount(3, $links());
+
+        foreach ([$ana, $ben] as $i => $employee) {
+            $this->actingAs($this->h)->delete($links()[0], ['back_to' => 'missing-status'])->assertRedirect(self::PAGE);
+            $this->assertSame('active', $this->statusOf($employee));
+            $this->assertCount(2 - $i, $links(), 'the others can still be undone');
+        }
+        $this->assertSame('inactive', $this->statusOf($cid));
+        $this->actingAs($this->h)->get('/employees');
+        $this->assertSame([], $links(), 'gone after another page');
     }
 }

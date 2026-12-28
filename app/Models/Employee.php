@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\BiometricFeedService;
 use App\Services\ScheduleResolver;
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -193,6 +194,31 @@ class Employee extends Model
     public function getCurrentStatus(): ?EmploymentStatus
     {
         return $this->getStatusForDate(now()->toDateString());
+    }
+
+    /** Marked active, and no employment status row covers today (spec 022). */
+    public function scopeMissingStatus(Builder $query): void
+    {
+        $today = now()->toDateString();
+
+        $query->where('status', 'active')->whereDoesntHave('statusHistory', fn ($q) => $q
+            ->where('effective_from', '<=', $today . ' 23:59:59')
+            ->where(fn ($w) => $w->whereNull('effective_until')->orWhere('effective_until', '>=', $today)));
+    }
+
+    /** Adds an employment status row. The employee page and the Missing Status screen both use it. */
+    public function addEmploymentStatus(array $fields): EmployeeStatusHistory
+    {
+        return $this->statusHistory()->create($fields);
+    }
+
+    /** Adds an active/inactive row and brings the status column up to date, for the same two screens. */
+    public function addActiveStatus(array $fields): EmployeeActiveStatus
+    {
+        $row = $this->activeStatuses()->create($fields);
+        EmployeeActiveStatus::syncEmployeeStatus($this->id);
+
+        return $row;
     }
 
     /* ── Rest Day Helpers ── */

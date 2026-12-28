@@ -21,6 +21,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AttendanceApprovalController;
 use App\Http\Controllers\RateApprovalController;
 use App\Http\Controllers\RequestPhotoController;
+use App\Http\Controllers\MissingStatusController;
 
 /*
 |--------------------------------------------------------------------------
@@ -132,6 +133,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/employees/{employee}/add-active-status', [EmployeeController::class, 'addActiveStatus'])->name('employees.add-active-status');
         Route::put('/employees/{employee}/active-status/{activestatus}', [EmployeeController::class, 'updateActiveStatus'])->name('employees.update-active-status');
         Route::delete('/employees/{employee}/active-status/{activestatus}', [EmployeeController::class, 'deleteActiveStatus'])->name('employees.delete-active-status');
+
+        // Active employees without an employment status (spec 022; what each user may fix is checked in the controller)
+        Route::get('/employees/missing-status', [MissingStatusController::class, 'index'])->name('employees.missing-status');
+        Route::post('/employees/missing-status/left', [MissingStatusController::class, 'setInactive'])->name('employees.missing-status.left');
+        Route::post('/employees/{employee}/missing-status', [MissingStatusController::class, 'giveStatus'])->name('employees.missing-status.give');
 
         // Bulk Operations
         Route::post('/employees/bulk-action', [EmployeeController::class, 'bulkAction'])->name('employees.bulk-action');

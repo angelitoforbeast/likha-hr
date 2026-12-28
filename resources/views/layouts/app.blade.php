@@ -103,8 +103,15 @@
             </a>
             @endif
             @if($canNav('nav_employees'))
-            <a class="nav-link {{ request()->is('employees*') ? 'active' : '' }}" href="{{ url('/employees') }}">
+            <a class="nav-link {{ request()->is('employees*') && !request()->is('employees/missing-status') ? 'active' : '' }}" href="{{ url('/employees') }}">
                 <i class="bi bi-people"></i> Employees
+            </a>
+            @endif
+            @php $missingStatus = \App\Services\MissingStatusService::countFor(Auth::user()); @endphp
+            @if($missingStatus > 0)
+            <a class="nav-link {{ request()->is('employees/missing-status') ? 'active' : '' }}" href="{{ route('employees.missing-status') }}">
+                <i class="bi bi-person-exclamation"></i> Missing Status
+                <span class="badge bg-danger ms-1" id="navMissingStatusCount">{{ $missingStatus }}</span>
             </a>
             @endif
             @if($canNav('nav_shifts'))
@@ -229,6 +236,10 @@
                 </ul>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
+        @endif
+
+        @if($missingStatus > 0 && request()->routeIs('dashboard', 'employees.index'))
+            @include('partials.missing-status-notice')
         @endif
 
         @yield('content')

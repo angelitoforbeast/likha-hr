@@ -49,11 +49,11 @@ class ScreenTest extends MissingStatusTestCase
         $html = $this->page($this->h);
         $row = $this->text($this->rowOf($html, $paid));
         $this->assertStringContainsString('Ana Sample', $row);
-        $this->assertStringContainsString("Biometric: ana, ID {$paid->zkteco_id}", $row);
+        $this->assertStringContainsString("ID {$paid->zkteco_id} · Biometric name: ana", $row);
         $this->assertStringContainsString('Has been in payroll', $row);
         $row = $this->text($this->rowOf($html, $second));
         $this->assertStringContainsString('No actual name', $row);
-        $this->assertStringContainsString("Biometric: ana, ID {$second->zkteco_id}", $row);
+        $this->assertStringContainsString("ID {$second->zkteco_id} · No actual name", $row);
         $this->assertStringContainsString('Never in payroll', $row);
     }
 

@@ -293,7 +293,7 @@ class EmployeeController extends Controller
             'remarks'              => 'nullable|string|max:500',
         ]);
 
-        $employee->statusHistory()->create($validated);
+        $employee->addEmploymentStatus($validated);
 
         return redirect()->route('employees.edit', $employee)
             ->with('success', 'Employment status added.');
@@ -304,6 +304,9 @@ class EmployeeController extends Controller
         $this->guardFeature('employment_status');
         if ($status->employee_id !== $employee->id) abort(403);
         $status->delete();
+        if (request('back_to') === 'missing-status') {
+            return $this->undone($employee, "Undone. {$employee->display_name} has no employment status again.");
+        }
         return redirect()->route('employees.edit', $employee)->with('success', 'Employment status removed.');
     }
 
@@ -787,8 +790,7 @@ class EmployeeController extends Controller
             'remarks'         => 'nullable|string|max:500',
         ]);
 
-        $employee->activeStatuses()->create($validated);
-        EmployeeActiveStatus::syncEmployeeStatus($employee->id);
+        $employee->addActiveStatus($validated);
 
         return redirect()->route('employees.edit', $employee)
             ->with('success', 'Active/Inactive status added.');
@@ -818,8 +820,21 @@ class EmployeeController extends Controller
         $activestatus->delete();
         EmployeeActiveStatus::syncEmployeeStatus($employee->id);
 
+        if (request('back_to') === 'missing-status') {
+            return $this->undone($employee, "Undone. {$employee->display_name} is active again.");
+        }
+
         return redirect()->route('employees.edit', $employee)
             ->with('success', 'Active/Inactive status removed.');
+    }
+
+    /** Back to the Missing Status screen after an Undo there; what else was saved with it stays listed. */
+    protected function undone(Employee $employee, string $message)
+    {
+        $saved = collect(session('missing_status_saved'))->forget($employee->id)->all();
+
+        return redirect()->route('employees.missing-status')->with('success', $message)
+            ->with($saved ? ['missing_status_saved' => $saved] : []);
     }
 
     /* ── Permission Guard ── */

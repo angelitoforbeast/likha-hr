@@ -1,0 +1,50 @@
+# tests/Feature/ExcelCheck on the code of b8b636b (before any code of spec 023), 2026-12-29
+# The one pass: the other payroll addresses are refused for HR already today.
+Answer (Tests\Feature\ExcelCheck\Answer)
+ FAIL S 023 2 1 everything is the same
+ FAIL S 023 2 2 one person differs
+ FAIL S 023 2 3 half days counted in two ways
+ FAIL S 023 2 4 rounding
+ FAIL S 023 2 4 one peso is a difference
+ FAIL S 023 2 5 overtime waiting for approval
+ FAIL S 023 2 5 allowance and adjustments
+ FAIL S 023 2 5 a request waits on the day
+ FAIL S 023 2 5 late minutes of a day
+ FAIL S 023 2 5 holiday without employment status
+ FAIL S 023 2 5 holiday not for this status or not on the site
+ FAIL S 023 2 5 deduction on one side
+ FAIL S 023 2 5 another rate
+ FAIL S 023 2 6 two tabs of one person
+ FAIL S 023 2 7 the site has newer data
+Hr Access (Tests\Feature\ExcelCheck\HrAccess)
+ FAIL S 023 5 1 menu list and create
+ pass S 023 5 2 every other address is refused
+ FAIL S 023 5 3 no amount of the site in the check
+ FAIL S 023 5 4 what hr sees
+ FAIL S 023 5 5 each permission alone
+ FAIL S 023 5 6 a draft for the cutoff exists
+ FAIL S 023 5 7 the six rows
+Needs Checking (Tests\Feature\ExcelCheck\NeedsChecking)
+ FAIL S 023 3 1 only on one side
+ FAIL S 023 3 1 why someone is not in the run
+ FAIL S 023 3 2 hr picks who it is
+ FAIL S 023 3 2 one name that fits two people
+ FAIL S 023 3 3 paid while inactive
+ FAIL S 023 3 4 sums in the excel
+ FAIL S 023 3 4 a number that is not saved or an error
+ FAIL S 023 3 5 waiting for approval
+ FAIL S 023 3 6 same net pay with other lines
+ FAIL S 023 4 1 nothing is changed or kept
+ FAIL S 023 4 2 what was read cannot be changed or borrowed
+Upload (Tests\Feature\ExcelCheck\Upload)
+ FAIL S 023 1 1 the buttons and the form
+ FAIL S 023 1 2 another cutoff is said before comparing
+ FAIL S 023 1 2 no run for the cutoff of the file
+ FAIL S 023 1 3 check anyway
+ FAIL S 023 1 3 one payslip with another cutoff
+ FAIL S 023 1 4 files that are not the payroll excel
+ FAIL S 023 1 4 a file above what the server takes
+ FAIL S 023 1 5 hostile files
+ FAIL S 023 1 6 a moved layout reads the same
+ FAIL S 023 1 6 formulas and tags are only text
+Tests: 43, Assertions: 79, Failures: 42.

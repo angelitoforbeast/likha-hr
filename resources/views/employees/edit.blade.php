@@ -279,7 +279,7 @@
 
         {{-- Employment Status History --}}
         @if($canView('employment_status'))
-        <div class="card border-0 shadow-sm mb-4">
+        <div class="card border-0 shadow-sm mb-4" id="employment-status">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
                     <h6 class="mb-0"><i class="bi bi-person-badge"></i> Employment Status</h6>
@@ -575,7 +575,7 @@
 
         {{-- Daily Rates --}}
         @if($canView('daily_rates'))
-        <div class="card border-0 shadow-sm mb-4">
+        <div class="card border-0 shadow-sm mb-4" id="daily-rates">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
                     <h6 class="mb-0"><i class="bi bi-currency-exchange"></i> Daily Rates</h6>
@@ -745,7 +745,7 @@
 
         {{-- Benefits & Deductions --}}
         @if($canView('benefits_deductions'))
-        <div class="card border-0 shadow-sm mb-4">
+        <div class="card border-0 shadow-sm mb-4" id="benefits">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
                     <h6 class="mb-0"><i class="bi bi-shield-check"></i> Benefits & Deductions</h6>

@@ -89,6 +89,28 @@ class FeaturePermission extends Model
         return self::canView($role, $navKey);
     }
 
+    /** Whether a role can access at least one of the features (the CEO always can). */
+    public static function canAccessAny(string $role, string ...$featureKeys): bool
+    {
+        foreach ($featureKeys as $featureKey) {
+            if (self::canAccessNav($role, $featureKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Spec 023: creating a run, or checking it with the Excel, does not need the payroll itself. */
+    public static function canCreatePayroll(string $role): bool
+    {
+        return self::canAccessAny($role, 'nav_payroll', 'payroll_create');
+    }
+
+    public static function canCheckPayrollExcel(string $role): bool
+    {
+        return self::canAccessAny($role, 'nav_payroll', 'payroll_excel_check');
+    }
+
     /**
      * Check if a nav item should appear in the sidebar for a given role (visual only).
      * Respects the per-role checkbox even for CEO so CEO can declutter their sidebar.

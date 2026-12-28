@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CutoffRule;
 use App\Models\Department;
+use App\Models\FeaturePermission;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
@@ -36,7 +37,8 @@ class PayrollController extends Controller
     public function create()
     {
         $cutoffRules = CutoffRule::all();
-        return view('payroll.create', compact('cutoffRules'));
+        $draft = session('existing_draft') ? PayrollRun::withCount('items')->find(session('existing_draft')) : null;
+        return view('payroll.create', compact('cutoffRules', 'draft'));
     }
 
     /**
@@ -53,6 +55,15 @@ class PayrollController extends Controller
             return back()->withInput()->with('error', PayrollAdjustment::NOT_READY);
         }
 
+        // Spec 023: a second draft of a cutoff is asked first, so copies do not pile up.
+        if (!$request->boolean('another')) {
+            $draft = PayrollRun::where('status', 'draft')->whereDate('cutoff_start', Carbon::parse($request->cutoff_start)->format('Y-m-d'))
+                ->whereDate('cutoff_end', Carbon::parse($request->cutoff_end)->format('Y-m-d'))->orderByDesc('id')->first();
+            if ($draft) {
+                return redirect()->route('payroll.create')->withInput($request->only('cutoff_start', 'cutoff_end'))->with('existing_draft', $draft->id);
+            }
+        }
+
         $run = PayrollRun::create([
             'cutoff_start' => $request->cutoff_start,
             'cutoff_end'   => $request->cutoff_end,
@@ -67,8 +78,16 @@ class PayrollController extends Controller
             return $this->refused($run, $e);
         }
 
-        return redirect()->route('payroll.show', $run)
-            ->with('success', 'Payroll run created and computed successfully.');
+        $role = Auth::user()->role;
+        if (FeaturePermission::canAccessNav($role, 'nav_payroll')) {
+            return redirect()->route('payroll.show', $run)
+                ->with('success', 'Payroll run created and computed successfully.');
+        }
+
+        // Without the payroll itself, the next step is the check, never the pay.
+        return FeaturePermission::canCheckPayrollExcel($role)
+            ? redirect()->route('payroll.check-excel', $run)->with('success', 'Payroll run created. Upload the payroll Excel to check it.')
+            : redirect()->route('payroll.index')->with('success', 'Payroll run created.');
     }
 
     /**

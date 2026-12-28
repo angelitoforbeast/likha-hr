@@ -18,15 +18,11 @@ class PayrollXlsx
     public int $moveRows = 0;
     public int $moveColumns = 0;
     public bool $savedValues = true;
-    /** What the SUMMARY's grand total says, or null for the right one. */
-    public ?float $total = null;
 
     /** @var array<int, array<string, mixed>> */
     private array $people = [];
     /** @var array<string, array<string, mixed>> tab => cell => value, put over what was built */
     private array $replaced = [];
-    /** @var array<string, array<string, array>> tab => cells */
-    private array $extraTabs = [];
 
     /**
      * @param array<string, mixed> $values rate, days, absences, late, ot, special, special_ot, regular, regular_ot,
@@ -46,12 +42,6 @@ class PayrollXlsx
         return $this;
     }
 
-    public function tab(string $name, array $cells): self
-    {
-        $this->extraTabs[$name] = $cells;
-
-        return $this;
-    }
 
     public static function netOf(array $p): float
     {
@@ -69,7 +59,6 @@ class PayrollXlsx
         foreach ($this->people as $person) {
             $sheets[$person['tab']] = $this->slip($person);
         }
-        $sheets = array_merge($sheets, $this->extraTabs);
         foreach ($this->replaced as $tab => $cells) {
             $sheets[$tab] = array_merge($sheets[$tab], $cells);
         }
@@ -225,7 +214,7 @@ class PayrollXlsx
         }
         $row += 2;
 
-        return $cells + ["C{$row}" => 'TOTAL', "D{$row}" => ['f' => 'SUM(D4,D8)', 'v' => $this->total ?? $total]];
+        return $cells + ["C{$row}" => 'TOTAL', "D{$row}" => ['f' => 'SUM(D4,D8)', 'v' => $total]];
     }
 
     private function attendance(): array

@@ -10,7 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class NavPermissionMiddleware
 {
-    public function handle(Request $request, Closure $next, string $featureKey): Response
+    /** Lets the user in when the role has any of the features, e.g. feature:nav_payroll,payroll_create. */
+    public function handle(Request $request, Closure $next, string ...$featureKeys): Response
     {
         $user = Auth::user();
         if (!$user) {
@@ -22,7 +23,7 @@ class NavPermissionMiddleware
             return $next($request);
         }
 
-        if (!FeaturePermission::canView($user->role, $featureKey)) {
+        if (!FeaturePermission::canAccessAny($user->role, ...$featureKeys)) {
             abort(403, 'You do not have access to this page.');
         }
 

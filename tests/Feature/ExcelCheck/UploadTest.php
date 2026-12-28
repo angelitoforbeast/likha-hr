@@ -105,7 +105,7 @@ class UploadTest extends ExcelCheckTestCase
     {
         $response = $this->actingAs($this->c)->call('POST', "/payroll/{$this->nov->id}/check-excel", [], [], [], ['CONTENT_LENGTH' => 900 * 1024 * 1024]);
         $response->assertRedirect();
-        $this->assertStringContainsString('This file is too big. The limit is 2 MB.', $this->text($this->get($response->headers->get('Location'))->assertStatus(200)->getContent()));
+        $this->assertStringContainsString('<div class="alert alert-danger">This file is too big. The limit is 2 MB.', $this->get($response->headers->get('Location'))->assertStatus(200)->getContent());
     }
 
     public function test_s_023_1_5_hostile_files(): void

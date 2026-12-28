@@ -43,6 +43,9 @@
             </button>
         </form>
         @endif
+        <a href="{{ route('payroll.check-excel', $run) }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-file-earmark-check"></i> Check with Excel
+        </a>
         <a href="{{ route('payroll.export-csv', $run) }}" class="btn btn-outline-success btn-sm">
             <i class="bi bi-filetype-csv"></i> CSV
         </a>

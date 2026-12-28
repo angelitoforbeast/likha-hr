@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\PayrollController;
+use App\Http\Controllers\PayrollExcelCheckController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -89,10 +90,19 @@ Route::middleware('auth')->group(function () {
     });
 
     // Payroll (Phase 4)
-    Route::middleware('feature:nav_payroll')->group(function () {
-        Route::get('/payroll', [PayrollController::class, 'index'])->name('payroll.index');
+    // Spec 023: HR may create a run and check the Excel against it; none of these shows pay
+    // to someone without nav_payroll. Everything else of a run needs nav_payroll itself.
+    Route::get('/payroll', [PayrollController::class, 'index'])->name('payroll.index')
+        ->middleware('feature:nav_payroll,payroll_create,payroll_excel_check');
+    Route::middleware('feature:nav_payroll,payroll_create')->group(function () {
         Route::get('/payroll/create', [PayrollController::class, 'create'])->name('payroll.create');
         Route::post('/payroll', [PayrollController::class, 'store'])->name('payroll.store');
+    });
+    Route::middleware('feature:nav_payroll,payroll_excel_check')->group(function () {
+        Route::get('/payroll/{run}/check-excel', [PayrollExcelCheckController::class, 'form'])->name('payroll.check-excel');
+        Route::post('/payroll/{run}/check-excel', [PayrollExcelCheckController::class, 'check'])->name('payroll.check-excel.run');
+    });
+    Route::middleware('feature:nav_payroll')->group(function () {
         Route::get('/payroll/{run}', [PayrollController::class, 'show'])->name('payroll.show');
         Route::post('/payroll/{run}/finalize', [PayrollController::class, 'finalize'])->name('payroll.finalize');
         Route::post('/payroll/{run}/adjustment', [PayrollController::class, 'saveAdjustment'])->name('payroll.adjustment');

@@ -4,6 +4,24 @@
 @section('page-title', 'Create Payroll Run')
 
 @section('content')
+@if($draft)
+<div class="alert alert-warning" style="max-width:600px" id="existingDraft">
+    <p class="mb-2">There is already a draft for {{ $draft->cutoff_start->format('M j, Y') }} to {{ $draft->cutoff_end->format('M j, Y') }}:
+        run #{{ $draft->id }}, created {{ $draft->created_at->format('M j, Y g:i A') }}, {{ $draft->items_count }} {{ \Illuminate\Support\Str::plural('person', $draft->items_count) }}.</p>
+    <div class="d-flex flex-wrap gap-2">
+        @if(\App\Models\FeaturePermission::canCheckPayrollExcel(auth()->user()->role))
+        <a href="{{ route('payroll.check-excel', $draft) }}" class="btn btn-primary btn-sm">Check that draft with Excel</a>
+        @endif
+        <form method="POST" action="{{ route('payroll.store') }}">
+            @csrf
+            <input type="hidden" name="cutoff_start" value="{{ $draft->cutoff_start->format('Y-m-d') }}">
+            <input type="hidden" name="cutoff_end" value="{{ $draft->cutoff_end->format('Y-m-d') }}">
+            <input type="hidden" name="another" value="1">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Create another one anyway</button>
+        </form>
+    </div>
+</div>
+@endif
 <div class="card border-0 shadow-sm" style="max-width:600px">
     <div class="card-body">
         <form method="POST" action="{{ route('payroll.store') }}">

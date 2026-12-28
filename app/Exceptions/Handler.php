@@ -3,6 +3,8 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Exceptions\PostTooLargeException;
+use Illuminate\Http\Request;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -25,6 +27,12 @@ class Handler extends ExceptionHandler
     {
         $this->reportable(function (Throwable $e) {
             //
+        });
+
+        // Spec 023: an Excel above what the server takes never reaches the page. The answer is
+        // the same page with the reason; no session is running yet at this point.
+        $this->renderable(function (PostTooLargeException $e, Request $request) {
+            return $request->is('payroll/*/check-excel') ? redirect($request->url() . '?too_large=1') : null;
         });
     }
 }

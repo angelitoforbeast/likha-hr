@@ -37,8 +37,7 @@ class NeedsCheckingTest extends ExcelCheckTestCase
         $maria = $this->worker('Maria Cruz');
         $this->worker('Marites Cruz');
         $this->computeRun();
-        // The first name fits neither exactly; "Cruz, Ma." fits both last names.
-        $response = $this->upload((new PayrollXlsx())->person('Cruz, Ma. Teresa')->person('Cruz, Marites'));
+        $response = $this->upload((new PayrollXlsx())->person('Cruz, Ma. Teresa')->person('Cruz, Marites', ['tab' => 'Cruz M']));
         $who = $this->part($response->getContent(), 'who-is-this');
         $this->assertStringContainsString('Cruz, Ma. Teresa', $who);
         $this->assertStringContainsString('Maria Cruz', $who);
@@ -92,7 +91,33 @@ class NeedsCheckingTest extends ExcelCheckTestCase
         $this->assertStringContainsString('SUMMARY says ₱5,720.00 for Lito Ramos, but the payslip tab says ₱5,620.00.', $needs);
         $this->assertStringContainsString('In the tab "Santos", Gross Income is ₱5,000.00 but its lines add up to ₱5,720.00.', $needs);
         $this->assertStringContainsString('In the tab "Dizon", Special Holiday O.T. has 2 hours but pays ₱0.00.', $needs);
-        $this->assertStringContainsString('A TOTAL in SUMMARY leaves out Pia Velasco.', $needs);
+        // Two people of the group have that amount, so the page names both, not one of them.
+        $this->assertStringContainsString('A TOTAL in SUMMARY leaves out one person paid ₱5,720.00: Omar Dizon or Pia Velasco.', $needs);
+    }
+
+    public function test_s_023_3_4_a_total_that_leaves_one_person_out(): void
+    {
+        $this->worker('Lito Ramos');
+        $this->worker('Pia Velasco', [], 460.0);
+        $this->computeRun();
+        $file = (new PayrollXlsx())->person('Ramos, Lito')->person('Velasco, Pia', ['rate' => 460.0, 'left_out' => true]);
+
+        $this->assertStringContainsString('A TOTAL in SUMMARY leaves out Pia Velasco.', $this->part($this->upload($file)->getContent(), 'needs-checking'));
+    }
+
+    /** One person's first name is spelled in another way in SUMMARY and ATTENDANCE than on the payslip tab. */
+    public function test_s_023_3_4_another_spelling_inside_the_excel(): void
+    {
+        $jon = $this->worker('Jon Ramos', ['2026-11-13' => null]);
+        $this->computeRun();
+        $file = (new PayrollXlsx())->person('Ramos, Jon Marco', ['attendance' => $this->sheetDays()])->replace('SUMMARY', 'B2', 'Jon Marko');
+        foreach (range(2, 16) as $row) {
+            $file->replace('ATTENDANCE', "B{$row}", 'Jon Marko');
+        }
+        $html = $this->upload($file)->getContent();
+
+        $this->assertStringNotContainsString('SUMMARY', $this->text($html));
+        $this->assertStringContainsString('Nov 13: the Excel has work', $this->card($html, $jon));
     }
 
     public function test_s_023_3_4_a_number_that_is_not_saved_or_an_error(): void

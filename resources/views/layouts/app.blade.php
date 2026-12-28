@@ -97,7 +97,8 @@
                 @endif
             </a>
             @endif
-            @if($canNav('nav_payroll'))
+            {{-- HR may create a run and check the Excel without nav_payroll (spec 023). --}}
+            @if($canNav('nav_payroll') || ($userRole !== 'ceo' && ($canNav('payroll_create') || $canNav('payroll_excel_check'))))
             <a class="nav-link {{ request()->is('payroll*') ? 'active' : '' }}" href="{{ url('/payroll') }}">
                 <i class="bi bi-cash-stack"></i> Payroll
             </a>

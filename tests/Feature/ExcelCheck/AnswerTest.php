@@ -66,7 +66,7 @@ class AnswerTest extends ExcelCheckTestCase
         $rounding = $this->part($html, 'rounding');
         $this->assertStringContainsString('less than ₱1.00', $rounding);
         $this->assertStringContainsString('Lito Ramos', $rounding);
-        $this->assertStringContainsString('₱0.46', $rounding);
+        $this->assertStringContainsString('₱0.45', $rounding);
     }
 
     public function test_s_023_2_4_one_peso_is_a_difference(): void
@@ -187,6 +187,32 @@ class AnswerTest extends ExcelCheckTestCase
         $this->assertStringContainsString('₱460.00', $card);
         $this->assertStringContainsString('A new rate from Nov 11, 2026 is waiting for approval.', $card);
         $this->assertStringContainsString('The days are the same. Only the daily rate makes it different.', $card);
+    }
+
+    public function test_s_023_2_5_only_the_rate_with_half_days_counted_in_two_ways(): void
+    {
+        $lito = $this->worker('Lito Ramos', ['2026-11-12' => 240, '2026-11-19' => 240]);
+        $this->computeRun();
+        $card = $this->card($this->upload((new PayrollXlsx())->person('Ramos, Lito', ['rate' => 460.0, 'absences' => 1, 'ot' => 0]))->getContent(), $lito);
+
+        // 12 paid days on both sides at another rate: one line, not three.
+        $this->assertStringContainsString('Difference ₱240.00', $card);
+        $this->assertStringContainsString('The days are the same. Only the daily rate makes it different.', $card);
+        foreach (['Absences', 'Late or undertime', 'Compare the days'] as $noise) {
+            $this->assertStringNotContainsString($noise, $card);
+        }
+    }
+
+    /** An amount typed without its hours is not explained by the rate. */
+    public function test_s_023_2_5_overtime_typed_without_hours(): void
+    {
+        $lito = $this->worker('Lito Ramos');
+        $this->computeRun();
+        $file = (new PayrollXlsx())->person('Ramos, Lito')->replace('Ramos', 'F18', 100.0)->replace('Ramos', 'E26', 5820.0)->replace('Ramos', 'E27', 5820.0);
+        $card = $this->card($this->upload($file)->getContent(), $lito);
+
+        $this->assertStringContainsString('Overtime', $card);
+        $this->assertStringNotContainsString('daily rate', $card);
     }
 
     public function test_s_023_2_6_two_tabs_of_one_person(): void

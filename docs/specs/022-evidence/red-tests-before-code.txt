@@ -1,0 +1,35 @@
+# tests/Feature/MissingStatus on the code of 3ed893e (before any code of spec 022), 2026-12-29
+Give Status (Tests\Feature\MissingStatus\GiveStatus)
+  FAIL S 022 2 1 same row as the employee page
+  FAIL S 022 2 1 message and today
+  FAIL S 022 2 2 refused
+  FAIL S 022 2 2 what was typed stays
+  FAIL S 022 2 3 two people
+  FAIL S 022 2 4 undo
+Left (Tests\Feature\MissingStatus\Left)
+  FAIL S 022 3 1 same way as the employee page
+  FAIL S 022 3 2 the record starts after the last day
+  FAIL S 022 3 2 active only since today
+  FAIL S 022 3 3 refused
+  FAIL S 022 3 4 never came in
+  FAIL S 022 3 5 two people
+  FAIL S 022 3 6 several
+  FAIL S 022 3 6 nobody ticked
+  FAIL S 022 3 7 undo
+Notice (Tests\Feature\MissingStatus\Notice)
+  FAIL S 022 1 1 count and notice
+  FAIL S 022 1 1 one employee
+  FAIL S 022 1 2 only for who can fix it
+  FAIL S 022 1 3 who counts
+  FAIL S 022 1 6 the deactivate button of the list
+  FAIL S 022 1 4 nobody missing
+  FAIL S 022 1 5 one query whatever the number
+Screen (Tests\Feature\MissingStatus\Screen)
+  FAIL S 022 4 1 two groups
+  FAIL S 022 4 1 who it is
+  FAIL S 022 4 1 the name is shown as text
+  FAIL S 022 4 2 permissions
+  FAIL S 022 4 3 last attendance
+  FAIL S 022 5 1 pay as after the employee page
+  FAIL S 022 5 2 warns when the last pay may be open
+Tests: 29, Assertions: 53, Failures: 29.

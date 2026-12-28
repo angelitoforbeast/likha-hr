@@ -56,7 +56,11 @@ final class PayrollExcelCheck
         $this->items = PayrollItem::where('payroll_run_id', $this->run->id)->orderBy('id')->get()->keyBy('employee_id');
         $this->employees = Employee::with('department')->get()->keyBy('id');
         if (!$this->run->isFinal() && PayrollAdjustment::ready()) {
-            $this->fresh = array_map(fn ($values) => round((float) $values['final_pay'], 2), (new PayrollService())->calculateRun($this->run));
+            $values = (new PayrollService())->calculateRun($this->run);
+            $this->fresh = array_map(fn ($values) => round((float) $values['final_pay'], 2), $values);
+            foreach ($this->items as $id => $item) {
+                $this->recomputeTakesAway($item, SitePayslip::withoutStatus($values[$id]['daily_breakdown'] ?? null));
+            }
         }
 
         [$matched, $asked] = $this->match($who);
@@ -266,7 +270,7 @@ final class PayrollExcelCheck
         sort($rates);
         $siteRates = $site->rates;
         sort($siteRates);
-        if ($rates && $rates != $siteRates) {
+        if ($rates && $rates != $siteRates && !$site->isNotPaid()) {
             // As many paid days on both sides: the whole difference of the basic pay is the rate,
             // whatever way each side counts a half day.
             $byRate = 0.0;
@@ -346,6 +350,19 @@ final class PayrollExcelCheck
         }
 
         return $changed;
+    }
+
+    /** Days the run still pays, but a recompute would not: no employment status covers them (spec 024). */
+    private function recomputeTakesAway(PayrollItem $item, array $dates): void
+    {
+        $dates = array_values(array_diff($dates, SitePayslip::withoutStatus($item->daily_breakdown)));
+        if ($dates) {
+            $this->needs[] = [
+                $this->nameOf($item->employee_id) . ': no employment status for ' . (count($dates) === 1 ? 'this day' : 'these days') . ': ' . DifferenceReasons::dates($dates)
+                    . '. A recompute will not pay ' . (count($dates) === 1 ? 'it' : 'them') . '. Set the status first.',
+                $this->links->employee($this->employees[$item->employee_id], 'employment-status', 'Open Employment Status'),
+            ];
+        }
     }
 
     /** What waits for approval inside the cutoff, for anyone. */

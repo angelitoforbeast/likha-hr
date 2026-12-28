@@ -3,6 +3,7 @@
 namespace App\Services\PayrollExcel;
 
 use App\Models\AttendanceChangeRequest;
+use App\Models\AttendanceDay;
 use App\Models\Employee;
 use App\Models\EmployeeRate;
 use App\Models\Holiday;
@@ -67,9 +68,9 @@ final class DifferenceReasons
 
         return match (true) {
             in_array($kind, PayrollLines::WORK, true) => $this->work($kind, $excel, $person, $site, $employee, $shown),
-            $kind === 'ot' => $this->overtime($excel, $person, $site, $employee),
+            $kind === 'ot' => $this->overtime($excel, $person, $site, $employee, $shown),
             in_array($kind, PayrollLines::HOLIDAYS, true) => $this->holiday($kind, $site, $employee),
-            in_array($kind, PayrollLines::ALLOWANCES, true) => $this->allowance($kind, $excel, $site, $employee),
+            in_array($kind, PayrollLines::ALLOWANCES, true) => $this->allowance($kind, $excel, $site, $employee, $shown),
             in_array($kind, PayrollLines::DEDUCTIONS, true) => $this->deduction($kind, $excel, $site, $employee),
             default => [['One adjustment on the site speaks of more than one line. Compare it by hand with the Excel.', $this->links->adjustment($site->item)]],
         };
@@ -119,6 +120,12 @@ final class DifferenceReasons
         return $reasons ?: [['Compare the days with the Attendance Calendar.', $this->links->calendar($employee, $this->from, $this->to)]];
     }
 
+    /** "Nov 12, Nov 13" */
+    public static function dates(array $dates): string
+    {
+        return implode(', ', array_map(fn ($date) => Carbon::parse($date)->format('M j'), $dates));
+    }
+
     /** The days the site does not pay because no employment status covers them (spec 024). */
     private function withoutStatus(SitePayslip $site, Employee $employee): array
     {
@@ -126,12 +133,23 @@ final class DifferenceReasons
         if (!$dates) {
             return [];
         }
-        $days = $site->isNotPaid() ? 'no employment status in this cutoff, so the site pays nothing'
-            : 'no employment status on ' . implode(', ', array_map(fn ($date) => Carbon::parse($date)->format('M j'), $dates)) . ', so the site does not pay ' . (count($dates) === 1 ? 'that day' : 'those days');
+        $one = count($dates) === 1;
+        $days = $site->isNotPaid() ? 'the whole cutoff' : self::dates($dates);
+        $these = $one ? 'this day' : 'these days';
+        $recompute = $this->links->run() ? 'recompute the run.' : 'ask the CEO to recompute the run.';
+        $isSetNow = !array_filter($dates, fn ($date) => !$employee->getStatusForDate($date));
+        $text = $isSetNow
+            ? "No employment status for {$these} when the run was computed: {$days}. The status is set now: {$recompute}"
+            : "No employment status for {$these}: {$days}. The site " . ($site->isNotPaid() ? 'pays nothing' : 'does not pay ' . ($one ? 'it' : 'them')) . ". Set the status, then {$recompute}";
 
-        return [["The employee has {$days}. Set the status, then recompute the run.", $this->links->employee($employee, 'employment-status', 'Open Employment Status')]];
+        return [[$text, $this->links->employee($employee, 'employment-status', 'Open Employment Status')]];
     }
 
+    /** The same on a line besides the days: in full only when the days are not a line of their own. */
+    private function alsoWithoutStatus(string $kind, SitePayslip $site, Employee $employee, array $shown): array
+    {
+        return $kind === current(array_intersect(['absences', 'days', 'late', 'ot', 'rice'], $shown)) ? $this->withoutStatus($site, $employee) : [];
+    }
     /** As many days, minutes or hours on both sides, at another daily rate. */
     private function onlyTheRate(string $kind, array $excel, array $person, SitePayslip $site): bool
     {
@@ -184,12 +202,19 @@ final class DifferenceReasons
         return $reasons;
     }
 
-    private function overtime(array $excel, array $person, SitePayslip $site, Employee $employee): array
+    private function overtime(array $excel, array $person, SitePayslip $site, Employee $employee, array $shown): array
     {
         if ($this->onlyTheRate('ot', $excel, $person, $site)) {
             return [['Both have the same hours. The daily rate makes it different.', null]];
         }
         $reasons = [];
+        $dates = $site->datesWithoutStatus();
+        $unpaid = $dates ? AttendanceDay::where('employee_id', $employee->id)->whereBetween('work_date', [$this->from, $this->to])->where('approved_overtime_minutes', '>', 0)
+            ->orderBy('work_date')->get()->filter(fn ($day) => in_array($day->work_date->format('Y-m-d'), $dates, true)) : [];
+        foreach ($unpaid as $day) {
+            $reasons = $reasons ?: $this->alsoWithoutStatus('ot', $site, $employee, $shown);
+            $reasons[] = ['Overtime on ' . $day->work_date->format('M j') . ' (' . (int) $day->approved_overtime_minutes . ' min) is not paid: no employment status on that day.', null];
+        }
         foreach ($this->waiting->get($employee->id, collect())->where('field', AttendanceChangeRequest::FIELD_OVERTIME) as $request) {
             $date = $request->dateString();
             $reasons[] = ['Overtime on ' . Carbon::parse($date)->format('M j') . ' (' . (int) $request->new_value . ' min) is waiting for approval.', $this->links->approval($employee, $date, $date)];
@@ -222,7 +247,9 @@ final class DifferenceReasons
             $status = $employee->getStatusForDate($date);
             $minutes = (int) ($rows[$date]['work_mins'] ?? 0);
             $type = $rows[$date]['type'] ?? '';
-            if (!$status) {
+            if ($status && $type === 'no_status') {
+                $reasons[] = ["{$day} is a holiday, but the employee had no employment status on that day when the run was computed. The status is set now: " . ($this->links->run() ? 'recompute the run.' : 'ask the CEO to recompute the run.'), null];
+            } elseif (!$status) {
                 $reasons[] = ["{$day} is a holiday, but the employee has no employment status on that day. Set it on the employee page.", $this->links->employee($employee, 'employment-status', 'Open Employment Status')];
             } elseif (!$status->holiday_eligible) {
                 $reasons[] = ["{$day}: the employment status \"{$status->name}\" has no holiday pay.", $this->links->employee($employee, 'employment-status', 'Open Employment Status')];
@@ -239,7 +266,7 @@ final class DifferenceReasons
         return $reasons;
     }
 
-    private function allowance(string $kind, array $excel, SitePayslip $site, Employee $employee): array
+    private function allowance(string $kind, array $excel, SitePayslip $site, Employee $employee, array $shown): array
     {
         $fromBenefits = $kind === 'rice';
         $benefits = $this->links->employee($employee, 'benefits', 'Open Benefits & Deductions');
@@ -254,8 +281,11 @@ final class DifferenceReasons
         }
         $days = $site->quantity($kind);
         if ($days !== null && abs($excel['quantity'] - $days) >= 0.01) {
-            return [['The Excel counts ' . PayrollLines::quantity($kind, $excel['quantity']) . ', the site ' . PayrollLines::quantity($kind, $days)
-                . '. The site counts a day with more than 6 hours as 1, and with more than 2 hours as half.', $this->links->calendar($employee, $this->from, $this->to)]];
+            $dates = $excel['quantity'] > $days ? $site->datesWithoutStatus() : [];
+
+            return array_merge($dates ? $this->alsoWithoutStatus($kind, $site, $employee, $shown) : [], [['The Excel counts ' . PayrollLines::quantity($kind, $excel['quantity']) . ', the site ' . PayrollLines::quantity($kind, $days)
+                . '. The site counts a day with more than 6 hours as 1, and with more than 2 hours as half'
+                . ($dates ? ', and does not count a day without an employment status.' : '.'), $this->links->calendar($employee, $this->from, $this->to)]]);
         }
 
         return [['Both have it, but not the same amount.', $fromBenefits ? $benefits : $adjustment]];

@@ -75,13 +75,19 @@ final class SitePayslip
     /** @return string[] the dates not paid because no employment status covers them (spec 024) */
     public function datesWithoutStatus(): array
     {
-        return array_column(array_filter($this->rows(), fn ($row) => ($row['type'] ?? '') === 'no_status'), 'date');
+        return self::withoutStatus($this->item->daily_breakdown);
+    }
+
+    /** @return string[] the same, of the day rows of any calculation */
+    public static function withoutStatus(mixed $rows): array
+    {
+        return array_column(array_filter(PayrollItem::dayRows($rows), fn ($row) => ($row['type'] ?? '') === 'no_status'), 'date');
     }
 
     /** No day of the cutoff has an employment status: nothing is paid and nothing is deducted. */
     public function isNotPaid(): bool
     {
-        return $this->datesWithoutStatus() && !array_diff(array_column($this->rows(), 'type'), ['no_status', 'before_start']);
+        return PayrollItem::notPaidWithoutStatus($this->item->daily_breakdown);
     }
 
     /**
@@ -115,7 +121,7 @@ final class SitePayslip
     /** @return array<int, array<string, mixed>> */
     private function rows(): array
     {
-        return is_array($this->item->daily_breakdown) ? array_values(array_filter($this->item->daily_breakdown, 'is_array')) : [];
+        return PayrollItem::dayRows($this->item->daily_breakdown);
     }
 
     /** Overtime by the multiplier it was paid at: 1.25, a special (1.69) or a regular holiday (2.6). */

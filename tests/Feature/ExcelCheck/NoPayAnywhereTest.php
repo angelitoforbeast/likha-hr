@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Models\User;
+use App\Services\PayrollService;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -25,6 +26,9 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
 
     private Employee $lito;
 
+    /** @var array<int, float|string> the net pay of each person after a recompute */
+    private static array $recomputed = [];
+
     /** @var string[] everything written to the log */
     private array $logged = [];
 
@@ -40,7 +44,17 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
         $this->benefit($this->lito, 'SSS Premium', 317);
         $this->benefit($this->lito, 'PhilHealth Premium', 211);
         $this->adjustment($nena, 731, 'Transpo Allowance');
+        // Two people without an employment status on some days (spec 024): one not paid for them,
+        // one the run still pays, whom a recompute would pay less.
+        $cora = $this->worker('Cora Diaz', ['2026-11-16' => 467], 461.0);
+        $dante = $this->worker('Dante Lim', ['2026-11-18' => 459], 463.0);
+        $end = fn (Employee $employee) => DB::table('employee_status_history')->where('employee_id', $employee->id)->update(['effective_until' => '2026-11-19']);
+        $end($cora);
         $this->computeRun();
+        $end($dante);
+        // What a recompute would pay is a computed amount too.
+        self::$recomputed = array_column((new PayrollService())->calculateRun($this->nov), 'final_pay');
+        $this->assertNotEquals((float) $this->itemOf($dante)->final_pay, (float) (new PayrollService())->calculateRun($this->nov)[$dante->id]['final_pay']);
         $this->ask($this->lito, '2026-11-13', 'time_out', '17:00:00');
         Event::listen(MessageLogged::class, function (MessageLogged $event) {
             $this->logged[] = $event->message . ' ' . print_r(array_map(fn ($value) => $value instanceof \Throwable ? (string) $value : $value, $event->context), true);
@@ -96,7 +110,7 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
 
     public function test_s_023_5_3_every_answer_of_the_check(): void
     {
-        $file = (new PayrollXlsx())->person('Ramos, Lito', ['ot' => 3])->person('Santos, Nena')->person('Velasco, Pia');
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['ot' => 3])->person('Santos, Nena')->person('Velasco, Pia')->person('Diaz, Cora')->person('Lim, Dante');
         $other = (new PayrollXlsx())->person('Ramos, Lito');
         $other->cutoff = 'October 1, 2026 - October 15, 2026';
         $unsaved = (new PayrollXlsx())->person('Ramos, Lito');
@@ -104,6 +118,8 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
         foreach ([$this->h, $this->m] as $user) {
             $answer = $this->upload($file, $user);
             $this->assertClean($answer->assertStatus(200), 'check');
+            $this->assertStringContainsString('No employment status for these days: Nov 20', $this->text($answer->getContent()));
+            $this->assertStringContainsString('A recompute will not pay them.', $this->text($answer->getContent()));
             $read = $this->readBack($answer);
             $this->assertClean($this->again($read, ['who' => ['p3' => (string) $this->lito->id]], $user), 'pick');
             $this->assertClean($this->upload($other, $user), 'other cutoff');
@@ -160,7 +176,7 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
     /** Every pay amount the site computed for anyone, in each way it could be written. @return string[] */
     private static function amounts(): array
     {
-        $values = [];
+        $values = array_map('floatval', self::$recomputed);
         $items = PayrollItem::all();
         $fields = ['base_pay', 'late_deduction', 'early_deduction', 'absence_deduction', 'ot_pay', 'total_earnings', 'total_deductions', 'gross_pay', 'final_pay'];
         foreach ($items as $item) {
@@ -174,7 +190,7 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
             }
         }
         // A daily rate is not computed pay: HR reads and sets it on the employee page.
-        $values = array_filter(array_unique(array_map(fn ($value) => (string) round($value, 2), $values)), fn ($value) => (float) $value >= 20 && !in_array((float) $value, [437.0, 453.0], true));
+        $values = array_filter(array_unique(array_map(fn ($value) => (string) round($value, 2), $values)), fn ($value) => (float) $value >= 20 && !in_array((float) $value, [437.0, 453.0, 461.0, 463.0], true));
         self::assertGreaterThan(8, count($values));
 
         return array_values(array_unique(array_merge(...array_map(fn ($value) => [number_format((float) $value, 2), number_format((float) $value, 2, '.', ''), $value], array_values($values)))));

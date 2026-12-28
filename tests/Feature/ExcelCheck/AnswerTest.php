@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\ExcelCheck;
 
+use App\Models\Employee;
 use Illuminate\Support\Facades\DB;
 
 /** S-023.2: the answer, the lines behind a difference, and their reasons. */
@@ -159,35 +160,78 @@ class AnswerTest extends ExcelCheckTestCase
         $this->assertStringContainsString('has no holiday pay', $this->card($this->upload($file)->getContent(), $lito));
     }
 
-    /** Spec 024 writes "no_status" rows; they are put in by hand here, so 023 does not need it. */
+    /** The employment status of the person covers all of the cutoff but Nov 12 and 13 (spec 024 pays neither). */
+    private function gapInStatus(Employee $employee): void
+    {
+        $row = DB::table('employee_status_history')->where('employee_id', $employee->id);
+        $status = $row->value('employment_status_id');
+        $row->update(['effective_until' => '2026-11-11']);
+        $this->insert('employee_status_history', ['employee_id' => $employee->id, 'employment_status_id' => $status, 'effective_from' => '2026-11-14']);
+    }
+
     public function test_s_023_2_5_days_without_an_employment_status(): void
     {
         $lito = $this->worker('Lito Ramos');
+        DB::table('attendance_days')->where('employee_id', $lito->id)->whereDate('work_date', '2026-11-12')->update(['approved_overtime_minutes' => 120]);
+        $this->gapInStatus($lito);
         $this->computeRun();
-        $item = $this->itemOf($lito);
-        $rows = $item->daily_breakdown;
-        foreach ($rows as $i => $row) {
-            if (in_array($row['date'], ['2026-11-12', '2026-11-13'], true)) {
-                $rows[$i] = ['type' => 'no_status', 'amount' => 0, 'work_mins' => 0, 'warnings' => ['Days without an employment status are not paid. Set the status.']] + $row;
-            }
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['ot' => 2, 'attendance' => $this->sheetDays()]);
+        foreach ([[$this->c, 'then recompute the run.'], [$this->h, 'then ask the CEO to recompute the run.']] as [$user, $then]) {
+            $html = $this->upload($file, $user)->getContent();
+            $card = $this->card($html, $lito);
+            $this->assertSame(1, substr_count($card, "No employment status for these days: Nov 12, Nov 13. The site does not pay them. Set the status, {$then}"), $card);
+            $this->assertStringContainsString('Overtime on Nov 12 (120 min) is not paid: no employment status on that day.', $card);
+            $this->assertStringNotContainsString('no approved overtime', $card);
+            $this->assertStringNotContainsString('Not explained', $card);
+            $this->assertStringContainsString("/employees/{$lito->id}/edit#employment-status", $html);
         }
-        $item->update(['daily_breakdown' => $rows, 'base_pay' => 4840, 'gross_pay' => 4840, 'final_pay' => 4840]);
-        $file = (new PayrollXlsx())->person('Ramos, Lito', ['attendance' => $this->sheetDays()]);
-        $html = $this->upload($file)->getContent();
-        $card = $this->card($html, $lito);
-        $this->assertSame(1, substr_count($card, 'no employment status on Nov 12, Nov 13, so the site does not pay those days. Set the status, then recompute the run.'));
-        $this->assertStringNotContainsString('Days without an employment status', $card);
-        $this->assertStringContainsString("/employees/{$lito->id}/edit#employment-status", $html);
-
-        $rows = array_map(fn ($row) => ['type' => 'no_status', 'amount' => 0, 'work_mins' => 0] + $row, $rows);
-        $item->update(['daily_breakdown' => $rows, 'base_pay' => 0, 'gross_pay' => 0, 'final_pay' => 0]);
-        $file = (new PayrollXlsx())->person('Ramos, Lito', ['deductions' => ['other' => 100.0]]);
-        $card = $this->card($this->upload($file)->getContent(), $lito);
-        $this->assertStringContainsString('no employment status in this cutoff, so the site pays nothing.', $card);
-        $this->assertStringContainsString('Nothing is paid or deducted on the site until the employment status is set.', $card);
-        $this->assertStringNotContainsString('added by hand', $card);
     }
 
+    public function test_s_023_2_5_no_employment_status_in_the_whole_cutoff(): void
+    {
+        $lito = $this->worker('Lito Ramos');
+        DB::table('employee_status_history')->where('employee_id', $lito->id)->delete();
+        $this->computeRun();
+        $this->assertEquals(0, $this->itemOf($lito)->final_pay);
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['rate' => 450.0, 'ot' => 2, 'deductions' => ['other' => 100.0], 'attendance' => $this->sheetDays()]);
+        foreach ([$this->c, $this->h] as $user) {
+            $card = $this->card($this->upload($file, $user)->getContent(), $lito);
+            $this->assertSame(1, substr_count($card, 'No employment status for these days: the whole cutoff. The site pays nothing.'), $card);
+            $this->assertStringContainsString('Nothing is paid or deducted on the site until the employment status is set.', $card);
+            foreach (['added by hand', 'Daily rate', 'no approved overtime', 'Not explained'] as $wrong) {
+                $this->assertStringNotContainsString($wrong, $card);
+            }
+        }
+    }
+
+    public function test_s_023_2_5_the_employment_status_was_set_after_the_compute(): void
+    {
+        $lito = $this->worker('Lito Ramos');
+        $this->gapInStatus($lito);
+        $this->computeRun();
+        DB::table('employee_status_history')->where('employee_id', $lito->id)->update(['effective_until' => null]);
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['attendance' => $this->sheetDays()]);
+        $card = $this->card($this->upload($file)->getContent(), $lito);
+        $this->assertStringContainsString('No employment status for these days when the run was computed: Nov 12, Nov 13. The status is set now: recompute the run.', $card);
+        $card = $this->card($this->upload($file, $this->h)->getContent(), $lito);
+        $this->assertStringContainsString('The status is set now: ask the CEO to recompute the run.', $card);
+        $this->assertStringContainsString('After a recompute it is the same as the Excel.', $card);
+    }
+
+    /** A draft from before spec 024 still pays the days: a recompute would take them away. */
+    public function test_s_023_2_5_a_recompute_would_not_pay_days_without_a_status(): void
+    {
+        $lito = $this->worker('Lito Ramos');
+        $this->computeRun();
+        $this->gapInStatus($lito);
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['attendance' => $this->sheetDays()]);
+        foreach ([$this->c, $this->h] as $user) {
+            $html = $this->upload($file, $user)->getContent();
+            $this->assertStringContainsString('Everyone has the same net pay. Read the notes below.', $this->text($html));
+            $this->assertStringContainsString('Lito Ramos: no employment status for these days: Nov 12, Nov 13. A recompute will not pay them. Set the status first.', $this->part($html, 'needs-checking'));
+            $this->assertStringContainsString("/employees/{$lito->id}/edit#employment-status", $html);
+        }
+    }
     public function test_s_023_2_5_deduction_on_one_side(): void
     {
         $lito = $this->worker('Lito Ramos');

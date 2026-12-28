@@ -697,6 +697,41 @@ As the CEO, I want proof with every overtime request, so that I approve what was
 | S-020.4.4 | edge | The photo controls are on the page; 390 and 1366 px without sideways scroll (looked at in a browser) | `PhotoScreensTest::test_s_020_4_4_controls` | Passed · 2026-12-29 · auto |
 | S-020.5 | negative | Payroll is the same before and after the request, until it is approved | `AskWithPhotosTest::test_s_020_5_payroll_untouched` | Passed · 2026-12-29 · auto |
 
+## Slice 022 – HR is told who has no employment status, and fixes it in one place
+
+Slice 022: 30 passed, 0 failed, 0 blocked, 0 skipped
+
+Tests live in `tests/Feature/MissingStatus/`, on the fixtures of slice 002 with invented people. Today is Dec 29, 2026 in all of them.
+
+### S-022 Active employees without an employment status (P1)
+As HR, I want to be told who has no employment status and fix it right there, so that nobody is paid or listed wrongly.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-022.1.1 | happy | The count is in the menu on every page; the notice with "Fix now" is on the Dashboard and the Employees list | `NoticeTest::test_s_022_1_1_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-022.1.2 | negative | Without the permission to fix, or to open Employees: no count, no notice | `NoticeTest::test_s_022_1_2_only_for_who_can_fix_it` | Passed · 2026-12-29 · auto |
+| S-022.1.3 | edge | No rows, ended yesterday, starts tomorrow, in a gap: counted. Covers today, ends today, starts today, inactive: not | `NoticeTest::test_s_022_1_3_who_counts` | Passed · 2026-12-29 · auto |
+| S-022.1.4 | edge | Nobody missing: no menu entry, no notice, and the screen says so | `NoticeTest::test_s_022_1_4_nobody_missing` | Passed · 2026-12-29 · auto |
+| S-022.1.5 | edge | One query for the count, and the same number of queries for 1 and 31 employees | `NoticeTest::test_s_022_1_5_one_query_whatever_the_number` | Passed · 2026-12-29 · auto |
+| S-022.1.6 | edge | Set inactive with the Deactivate button: not counted; the next sync makes the person active and counted again; saved on this screen they stay inactive | `NoticeTest::test_s_022_1_6_the_deactivate_button_of_the_list` | Passed · 2026-12-29 · auto |
+| S-022.2.1 | happy | A status saved in the row is the same row and audit entry as on the employee page; the row goes and the count drops | `GiveStatusTest::test_s_022_2_1_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-022.2.2 | negative | No status, no date, not a date, a wrong year, after today: the message is in the row, nothing is saved, what was typed stays | `GiveStatusTest::test_s_022_2_2_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-022.2.3 | negative | Someone else fixed it first: told so, no second row | `GiveStatusTest::test_s_022_2_3_two_people` | Passed · 2026-12-29 · auto |
+| S-022.2.4 | happy | Undo removes that row only; the employee is back in the list | `GiveStatusTest::test_s_022_2_4_undo` | Passed · 2026-12-29 · auto |
+| S-022.3.1 | happy | "Does not work here" with the last attendance filled in: inactive from the day after, the same rows and audit entries as on the employee page | `LeftTest::test_s_022_3_1_same_way_as_the_employee_page` | Passed · 2026-12-29 · auto |
+| S-022.3.2 | edge | An active row that starts after the last day: still becomes and stays inactive, no row changed, the start date stays. A row that starts today: refused with a pointer to the employee page | `LeftTest::test_s_022_3_2_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-022.3.3 | negative | No last day, not a date, before the first attendance, today or later: a message, nothing saved | `LeftTest::test_s_022_3_3_refused` | Passed · 2026-12-29 · auto |
+| S-022.3.4 | edge | Never came in: the last day may be empty, inactive from today | `LeftTest::test_s_022_3_4_never_came_in` | Passed · 2026-12-29 · auto |
+| S-022.3.5 | negative | Someone else saved it first: told so, no second row | `LeftTest::test_s_022_3_5_two_people` | Passed · 2026-12-29 · auto |
+| S-022.3.6 | happy | Several, each with its own day; a wrong one stays with its message, day and tick; nobody ticked: told so | `LeftTest::test_s_022_3_6_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-022.3.7 | happy | Undo makes the person active again; after several, each can be undone | `LeftTest::test_s_022_3_7_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-022.4.1 | happy | Two groups; names, ID, department, last attendance or "Never", "Never in payroll"; no pay; names are shown as text | `ScreenTest::test_s_022_4_1_*` (3 tests) | Passed · 2026-12-29 · auto |
+| S-022.4.2 | negative | 403 on the page and both saves without the permissions; with one of them only that part | `ScreenTest::test_s_022_4_2_permissions` | Passed · 2026-12-29 · auto |
+| S-022.4.3 | edge | Last attendance after a shift past midnight, with an empty day, with punches only, and today | `ScreenTest::test_s_022_4_3_last_attendance` | Passed · 2026-12-29 · auto |
+| S-022.4.4 | edge | 390 and 1366 px without sideways scroll | looked at in a browser | Passed · 2026-12-29 · manual |
+| S-022.5.1 | negative | Neither fix changes a stored draft or attendance; a recompute gives the same as after the employee page's own save | `ScreenTest::test_s_022_5_1_pay_as_after_the_employee_page` | Passed · 2026-12-29 · auto |
+| S-022.5.2 | happy | Attendance in a draft, or after the last final payroll: the row warns that the last days may not be paid yet | `ScreenTest::test_s_022_5_2_warns_when_the_last_pay_may_be_open` | Passed · 2026-12-29 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -720,3 +755,4 @@ As the CEO, I want proof with every overtime request, so that I approve what was
 - [ ] S-020.1 On a real Android phone and a real iPhone: Add photos (gallery) and Take photo (camera) in the overtime box, send, and the CEO opens the photos large on a phone (production, after release)
 - [ ] S-020.1 On a computer: a real screenshot pasted with Ctrl+V in the overtime box (production, after release)
 - [ ] S-020.4 The Menu button on a phone, on the pages HR uses (production, after release)
+- [ ] S-022.1 On HR's account: the count in the menu, Fix now, one row saved and undone (production, after release)

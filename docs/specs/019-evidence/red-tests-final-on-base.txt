@@ -1,0 +1,71 @@
+# Spec 019: the tests as committed in 55856c5, run on the code of 045912d (app/ and resources/ set back to 045912d, then restored), 2026-12-15 02:29
+# Tests changed or added after the first red run: NoStatusPayTest S-019-1 (reads the payslip of the item saved last), S-019-3 (order of the earnings), the compare test (new); NoStatusRunPageTest S-019-7 (the finalize confirmation); and the three adjusted existing tests, which must pass on the old code too.
+
+## tests/Feature/NoStatus
+  ⨯ s 019 1 regular holiday not worked                                                                           0.63s  
+  ⨯ s 019 2 regular holiday worked                                                                               0.34s  
+  ⨯ s 019 3 after an ended row                                                                                   0.32s  
+  ✓ s 019 4 eligible status unchanged                                                                            0.41s  
+  ✓ s 019 5 not eligible status no warning                                                                       0.56s  
+  ⨯ s 019 6 holiday before start                                                                                 0.25s  
+  ⨯ s 019 6 holiday worked before start                                                                          0.23s  
+  ✓ s 019 8 no holiday no warning                                                                                0.43s  
+  ⨯ s 019 compare                                                                                                0.28s  
+  ⨯ s 019 one rule for every caller                                                                              0.14s  
+  ⨯ s 019 7 lists the employees                                                                                  0.24s  
+  ⨯ s 019 7 one employee                                                                                         0.16s  
+  ✓ s 019 7 nothing to show                                                                                      0.20s  
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 1 regular holiday not worked                                  
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+-'absent'
++'holiday_not_worked'
+  at tests\Feature\NoStatus\NoStatusPayTest.php:30
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 2 regular holiday worked                                      
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+-'regular'
++'holiday'
+  at tests\Feature\NoStatus\NoStatusPayTest.php:64
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 3 after an ended row                                          
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+-'regular'
++'holiday'
+  at tests\Feature\NoStatus\NoStatusPayTest.php:101
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 6 holiday before start                                        
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+-'absent'
++'holiday_not_worked'
+  at tests\Feature\NoStatus\NoStatusPayTest.php:202
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 6 holiday worked before start                                 
+  Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+-'regular'
++'holiday'
+  at tests\Feature\NoStatus\NoStatusPayTest.php:229
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 compare                                                       
+  Failed asserting that 'Payroll run 2 (draft), 2026-11-11 to 2026-11-25: stored -> calculated. Nothing is written.\n
+  at tests\Feature\NoStatus\NoStatusPayTest.php:273
+   FAILED  Tests\Feature\NoStatus\NoStatusPayTest > s 019 one rule for every caller                                     
+Failed asserting that true is identical to false.
+  at tests\Feature\NoStatus\NoStatusPayTest.php:297
+    300▕             $this->assertSame(!$eligible, $schedule->resolve($employee, $date)['scheduled'], "{$employee->full_name} {$date}");
+   FAILED  Tests\Feature\NoStatus\NoStatusRunPageTest > s 019 7 lists the employees                                     
+Failed asserting that null is not null.
+  at tests\Feature\NoStatus\NoStatusRunPageTest.php:42
+   FAILED  Tests\Feature\NoStatus\NoStatusRunPageTest > s 019 7 one employee                                            
+  Failed asserting that '' [ASCII](length: 0) contains "1 employee has no employment status on a holiday in this period. Their holiday is not paid until the status is set." [ASCII](length: 115).
+  at tests\Feature\NoStatus\NoStatusRunPageTest.php:76
+  Tests:    9 failed, 4 passed (869 assertions)
+
+## The adjusted existing tests
+tests/Feature/HalfSil/HalfDaySilTest.php --filter s_015_6: OK (1 test, 9 assertions)
+tests/Feature/ScheduleFeed/FeedScheduleTest.php --filter a_holiday_with_its_name: OK (1 test, 4 assertions)
+tests/Feature/ScheduleFeed/FeedShapeTest.php --filter exact_keys: OK (1 test, 22 assertions)

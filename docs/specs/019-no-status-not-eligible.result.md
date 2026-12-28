@@ -130,3 +130,5 @@ Merged on b8b636b (live, 021 and 022). One change to 019 itself: the names in th
    ```
 
 2. Nobody with an item in a current draft gets a lower pay from the rule. That count of 0 does not prove it: a status entered with a later first day leaves the earlier holidays uncovered.
+
+**Later the same day** the owner made the rule wider: a day without a status is not paid at all (spec 024, `024-no-status-no-pay.result.md`). What this file says about the pay of such a day, its warning text, the run page list and the release conditions is replaced by 024. The one rule for holiday eligibility stays as here.

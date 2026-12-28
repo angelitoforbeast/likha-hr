@@ -10,7 +10,8 @@ An employee without an employment status gets no pay until HR sets the status. T
 | 2 | A day inside the cutoff that no status covers: that day is not paid. |
 | 3 | HR sets the status, the draft is recomputed, and the pay is as usual: attendance, overtime and adjustments are never touched. |
 | 4 | Finalize asks once more and repeats the count. A final run never changes. |
-| 5 | The statuses are fixed first, then this goes live (see Release). |
+| 5 | It goes live when nobody in the current cutoff loses pay by it (see Release). |
+| 6 | A recompute of an old draft may not lower a pay by accident: it first shows who loses pay for days without a status, and asks. |
 
 ## Choices made here (the smallest correct treatment)
 | Item | A day without a status | No day of the cutoff has a status |
@@ -29,16 +30,18 @@ An employee without an employment status gets no pay until HR sets the status. T
 
 ## Screens
 1. **Run page, draft, on top:** "N employees have no employment status, so they are not paid in this payroll." When some of them are paid for other days: "N employees have no employment status on some days of this payroll, so those days are not paid." Each with the dates (or "whole cutoff") and **Fix now**: the Missing Status screen when the person has no status today and the user may open it, else the Employment Status card of the employee page.
-2. **After a status was changed** the stored pay is old until the recompute. The page then says "The employment status of N employees changed after this payroll was computed. Recompute it, or their pay stays as it is." Without it, a person would leave the first list and be finalized without pay.
+2. **When the stored pay and the statuses do not agree** (a status changed after the compute, or a draft from before this spec), the page says "The pay of N employees does not match their employment status yet. When the status is right, recompute this payroll." Without it, a person would leave the first list and be finalized without pay.
 3. **Finalize** repeats both sentences in its confirmation. It does not block.
 4. **Payslip, print, CSV:** the warnings, like those of 017.
-5. **Missing Status screen:** when "Since" is later than a day the person came in, in a cutoff that is not final, the row says "Came in on N days before this date, from Dec 22, 2026. Those days will not be paid." The message after the save says it too.
+5. **Recompute of an old draft:** the first press changes nothing when somebody would lose pay for days without a status. The page shows each name, the days, the pay now and the pay after, with "Keep it as it is" and "Recompute anyway". "Old" is a cutoff that ended more than one cutoff (its own number of days) ago: Nov 26 to Dec 10 from Dec 26 on. The yes counts for exactly the list shown; if the list changed meanwhile, it asks again. Somebody is on it when the stored pay has an amount on such a day, or when the net pay becomes lower.
+6. **Missing Status screen:** when "Since" is later than a day the person came in, in a cutoff that is not final, the row says "Came in on N days before this date, from Dec 22, 2026. Those days will not be paid." The message after the save says it too.
 
 ## Threat model
 | Who | Tries | Answer |
 |---|---|---|
 | Someone who may see payroll only | uses Fix now | gets the employee page's own access rules; no new right |
 | Anyone | saves an adjustment on an unpaid item, to pay it anyway | kept, but not in the pay of the item |
+| The CEO | sends the recompute of an old draft without, or with an old, confirmation | nothing is changed, the present list is shown; checked on the server |
 | Anyone | recomputes or finalizes at the same moment as a status change | the run's lock is as before; the page says when the stored pay is old |
 
 ## Stories
@@ -59,11 +62,13 @@ An employee without an employment status gets no pay until HR sets the status. T
 | S-024.3.4 | regression | `payroll:compare` shows the new day type and writes nothing |
 | S-024.4.1 | happy | The screen gives each row the unpaid days the person came in, without days in a final cutoff or under an earlier status |
 | S-024.4.2 | happy | Saving a later "Since" says how many days will not be paid; an early one says nothing |
+| S-024.5.1 | happy | Recompute of an old draft with a loss: nothing changes; the name, days and both amounts are shown |
+| S-024.5.2 | negative | Confirmed: recomputed. A wrong confirmation, or one for another list: asked again |
+| S-024.5.3 | edge | Not asked: ended one cutoff ago or less, nobody loses, or the days were not paid before. Asked from the first day after |
+| S-024.5.4 | edge | A loss hidden by a higher net pay, and an item without day rows, are shown too |
 
 ## Release
-Only when both hold, and with the owner's go:
-1. The number of active employees without a status is 0 (the read-only command is in 019's result).
-2. Nobody with an item in a current draft has a paid day without a status.
+The owner approved it on 2026-12-29 for when it passes and nobody in the current cutoff loses pay by it. The live count is taken again right before the release. The active employees without a status (command in 019's result) are not in any payroll now; they get no pay until HR sets the status.
 
 No migration, setting, or package. Nothing is recomputed by the release.
 

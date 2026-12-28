@@ -1,0 +1,4 @@
+Full suite at 8a7dea5, one process, 2026-12-29
+Time: 05:47.673, Memory: 140.00 MB
+Tests: 682, Assertions: 169939, Failures: 1.
+1) ApprovalsPageTest::test_s_10_1_nav_count_and_list, line 160 (date-bound, failing before this work too)

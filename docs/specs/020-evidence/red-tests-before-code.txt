@@ -1,0 +1,28 @@
+php vendor/bin/phpunit tests/Feature/OtPhotos on the code of 045912d (no code of this spec yet), 2026-12-29:
+
+ ✘ S-020.1.1 HR asks 2 h with 3 photos: one waiting request, 3 files, nothing official
+ ✘ S-020.1.2 no photo: refused with a clear message; no request, no file
+ ✘ S-020.1.3 the photo is asked for on every path that can add overtime
+ ✘ S-020.1.4 lowering, 0 and revert to auto need no photo and may carry one
+ ✘ S-020.1.5 asking again keeps the photos already sent and adds the new ones, 10 at most
+ ✘ S-020.1.6 the CEO saves without a photo; with photos they are kept with the saved overtime
+ ✘ S-020.1.7 photos without an overtime change are refused, never lost in silence
+ ✘ S-020.5 a request with photos pays nothing before it is approved
+ ✘ S-020.3.1 the CEO and users of the calendar get the picture, private and not guessed at by the browser
+ ✘ S-020.3.2 no calendar permission: 403, the same for a photo that does not exist; a guest gets the login page
+ ✘ S-020.3.3 a photo is found only under its own request
+ ✘ S-020.3.4 HR adds photos to its own waiting request; the CEO must look again before approving
+ ✘ S-020.3.5 nobody adds photos to another person's, a decided or another kind of request, or on a locked date
+ ✘ S-020.2.1 a file that is not a JPG, PNG or WebP picture is refused, whatever its name
+ ✘ S-020.2.2 more than 10 photos, or one over 10 MB, is refused
+ ✘ S-020.2.3 a big PNG or WebP is kept as a JPG of 1600 on the long side; a small one keeps its size
+ ✘ S-020.2.4 the location and every other hidden part is gone, and a sideways photo is upright
+ ✘ S-020.2.5 a file that cannot be stored means no request; a request that fails means no file
+ ✘ S-020.4.1 the approvals card shows each photo and the count, and "No photo" where there is none; both can be approved
+ ✘ S-020.4.2 the Approved, Rejected and Withdrawn lists keep showing the photos
+ ✘ S-020.4.3 the calendar shows them on the waiting request, on a rejected one and in the edit history
+ ✘ S-020.4.4 the overtime box has the photo controls; the menu leaves the page on a phone
+   │             const f = (data.failures || []).length;\n
+   │                 (data.failures || []).forEach(fl => {\n
+ERRORS!
+Tests: 22, Assertions: 61, Errors: 6, Failures: 16.

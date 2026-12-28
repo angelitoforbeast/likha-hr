@@ -11,8 +11,10 @@ use App\Services\AttendanceComputeService;
 use App\Services\PayrollService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -209,11 +211,21 @@ abstract class ApprovalsTestCase extends TestCase
 
     protected function saveAll(User $user, Employee $employee, string $date, array $fields, ?string $reason = self::REASON): TestResponse
     {
-        return $this->actingAs($user)->postJson('/attendance-calendar/save-all', array_merge([
+        $data = array_merge([
             'employee_id' => $employee->id,
             'date'        => $date,
             'reason'      => $reason,
-        ], $fields));
+        ], $fields);
+        // Since spec 020 overtime asked by anyone but the CEO needs a photo as proof. Cases about
+        // something else get one here; the cases of spec 020 pass 'photos' themselves.
+        if (!array_key_exists('photos', $data) && $user->role !== 'ceo' && (float) ($data['approved_ot_hours'] ?? 0) > 0) {
+            Storage::fake('local');
+            $data['photos'] = [UploadedFile::fake()->image('proof.jpg', 40, 30)];
+        }
+
+        return empty($data['photos'])
+            ? $this->actingAs($user)->postJson('/attendance-calendar/save-all', $data)
+            : $this->actingAs($user)->post('/attendance-calendar/save-all', $data, ['Accept' => 'application/json']);
     }
 
     /** H asks for the four times on E1/Dn: the request most cases start from. */

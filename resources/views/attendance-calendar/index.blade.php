@@ -391,7 +391,7 @@
                             @if(!empty($showShift) && $shiftForCell)
                                 <span class="cal-shift-line">
                                     <span class="cal-shift-name">{{ $shiftForCell['name'] }}</span><br>
-                                    <span class="cal-shift-time">{{ $shiftForCell['start_short'] }}-{{ $shiftForCell['end_short'] }}</span>
+                                    <span class="cal-shift-time">{{ $shiftForCell['start'] }} -<br>{{ $shiftForCell['end'] }}</span>
                                 </span>
                             @endif
                         </td>
@@ -462,7 +462,7 @@
                         <tr>
                             <td class="text-muted">Shift</td>
                             <td>
-                                <select class="form-select form-select-sm" id="dShiftSelect" style="max-width:320px" onchange="onShiftDropdownChange()">
+                                <select class="form-select form-select-sm" id="dShiftSelect" style="max-width:430px" onchange="onShiftDropdownChange()">
                                     @foreach($shifts as $shift)
                                         @php
                                             $sStart = \Carbon\Carbon::parse($shift->start_time)->format('g:i A');

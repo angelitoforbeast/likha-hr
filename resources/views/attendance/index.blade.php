@@ -189,7 +189,7 @@
                                   data-bs-content="@foreach($fieldOverrides as $ov)<div class='small mb-1'><strong>{{ $ov->updater->name ?? 'Unknown' }}</strong> on {{ $ov->created_at->format('M d, Y g:i A') }}<br>{{ \App\Support\ClockTime::label($ov->old_value) ?? '(empty)' }} &rarr; {{ \App\Support\ClockTime::label($ov->new_value) ?? '(empty)' }}<br><em>{{ $ov->reason }}</em></div>@endforeach"
                                   @endif
                             >
-                                {{ $timeVal ? ($timeField === 'time_out' ? $day->timeOutLabel('g:i A') : $timeVal->format('g:i A')) : '—' }}
+                                <span class="text-nowrap">{{ $timeVal?->format('g:i A') ?? '—' }}</span>{{ $timeField === 'time_out' && $day->timeOutIsNextDay() ? ' (next day)' : '' }}
                                 @if($isEdited)
                                     <i class="bi bi-pencil-fill text-primary" style="font-size:0.65rem;"></i>
                                 @elseif(!$timeVal)

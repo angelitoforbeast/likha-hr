@@ -34,7 +34,7 @@ class OvernightDisplayTest extends OvernightTestCase
             ->assertStatus(200)
             ->getContent();
 
-        $this->assertMatchesRegularExpression('/data-field="time_out"\s+data-value="01:11:00"\s*>\s*1:11 AM \(next day\)/', $html);
-        $this->assertMatchesRegularExpression('/data-field="time_in"\s+data-value="11:12:00"\s*>\s*11:12 AM\s/', $html);
+        $this->assertMatchesRegularExpression('/data-field="time_out"\s+data-value="01:11:00"\s*>\s*<span class="text-nowrap">1:11 AM<\/span> \(next day\)/', $html);
+        $this->assertMatchesRegularExpression('/data-field="time_in"\s+data-value="11:12:00"\s*>\s*<span class="text-nowrap">11:12 AM<\/span>\s/', $html);
     }
 }

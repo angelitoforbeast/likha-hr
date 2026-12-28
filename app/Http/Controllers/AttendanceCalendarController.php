@@ -233,8 +233,6 @@ class AttendanceCalendarController extends Controller
                     'name'        => $shiftForDay->name,
                     'start'       => Carbon::parse($shiftForDay->start_time)->format('g:i A'),
                     'end'         => Carbon::parse($shiftForDay->end_time)->format('g:i A'),
-                    'start_short' => Carbon::parse($shiftForDay->start_time)->format('ga'),
-                    'end_short'   => Carbon::parse($shiftForDay->end_time)->format('ga'),
                     'lunch_start' => Carbon::parse($shiftForDay->lunch_start)->format('g:i A'),
                     'lunch_end'   => Carbon::parse($shiftForDay->lunch_end)->format('g:i A'),
                 ] : null;

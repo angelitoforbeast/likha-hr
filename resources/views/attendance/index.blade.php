@@ -175,21 +175,21 @@
                         @php
                             $isEdited = in_array($timeField, $editedFields);
                             $fieldOverrides = $dayOverrides->where('field', $timeField);
-                            $timeVal = $day->{$timeField} ? \Carbon\Carbon::parse($day->{$timeField})->format('H:i') : '';
+                            $timeVal = $day->{$timeField} ? \Carbon\Carbon::parse($day->{$timeField}) : null;
                         @endphp
                         <td class="text-center">
                             <span class="time-cell {{ $isEdited ? 'edited-cell' : '' }}" role="button"
                                   data-day-id="{{ $day->id }}" data-field="{{ $timeField }}"
-                                  data-value="{{ $timeVal }}"
+                                  data-value="{{ $timeVal?->format('H:i:s') }}"
                                   @if($isEdited)
                                   data-bs-toggle="popover"
                                   data-bs-trigger="hover"
                                   data-bs-html="true"
                                   data-bs-placement="top"
-                                  data-bs-content="@foreach($fieldOverrides as $ov)<div class='small mb-1'><strong>{{ $ov->updater->name ?? 'Unknown' }}</strong> on {{ $ov->created_at->format('M d, Y g:i A') }}<br>{{ $ov->old_value ?? '(empty)' }} &rarr; {{ $ov->new_value ?? '(empty)' }}<br><em>{{ $ov->reason }}</em></div>@endforeach"
+                                  data-bs-content="@foreach($fieldOverrides as $ov)<div class='small mb-1'><strong>{{ $ov->updater->name ?? 'Unknown' }}</strong> on {{ $ov->created_at->format('M d, Y g:i A') }}<br>{{ \App\Support\ClockTime::label($ov->old_value) ?? '(empty)' }} &rarr; {{ \App\Support\ClockTime::label($ov->new_value) ?? '(empty)' }}<br><em>{{ $ov->reason }}</em></div>@endforeach"
                                   @endif
                             >
-                                {{ $timeVal ? ($timeField === 'time_out' ? $day->timeOutLabel('H:i') : $timeVal) : '—' }}
+                                <span class="text-nowrap">{{ $timeVal?->format('g:i A') ?? '—' }}</span>{{ $timeField === 'time_out' && $day->timeOutIsNextDay() ? ' (next day)' : '' }}
                                 @if($isEdited)
                                     <i class="bi bi-pencil-fill text-primary" style="font-size:0.65rem;"></i>
                                 @elseif(!$timeVal)
@@ -360,8 +360,8 @@
                     <input type="text" class="form-control" id="override-field-display" disabled>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">New Time (HH:MM)</label>
-                    <input type="time" class="form-control" id="override-new-value">
+                    <label class="form-label" for="override-new-value">New Time</label>
+                    <input type="text" class="form-control" id="override-new-value" data-time-box placeholder="7:00 PM" autocomplete="off">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Reason <span class="text-danger">*</span></label>
@@ -485,6 +485,7 @@
 @endpush
 
 @push('scripts')
+@include('partials.time-box')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
@@ -524,7 +525,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     // so it never reads as a punch of this date.
                     li.textContent = p.next_day
                         ? `${p.time_display} (next day) · ${p.date}`
-                        : `${p.time}  (${p.time_display})`;
+                        : p.time_display;
                     list.appendChild(li);
                 });
             })
@@ -618,7 +619,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('override-day-id').dataset.isAbsent = 'false';
             document.getElementById('override-field').value = field;
             document.getElementById('override-field-display').value = field.replace(/_/g, ' ').toUpperCase();
-            document.getElementById('override-new-value').value = value;
+            TimeBox.set('override-new-value', value);
             document.getElementById('override-reason').value = '';
             document.getElementById('override-clear').checked = false;
             document.getElementById('override-error').classList.add('d-none');
@@ -634,7 +635,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const isAbsent = dayIdEl.dataset.isAbsent === 'true';
         const field = document.getElementById('override-field').value;
         const clearVal = document.getElementById('override-clear').checked;
-        const newValue = clearVal ? '' : document.getElementById('override-new-value').value;
+        if (!clearVal && !TimeBox.ready(['override-new-value'])) return;
+        const newValue = clearVal ? '' : TimeBox.get('override-new-value');
         const reason = document.getElementById('override-reason').value.trim();
 
         if (!reason || reason.length < 3) {
@@ -882,7 +884,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // First, create the attendance day record, then open override modal
             document.getElementById('override-field').value = field;
             document.getElementById('override-field-display').value = field.replace(/_/g, ' ').toUpperCase();
-            document.getElementById('override-new-value').value = '';
+            TimeBox.set('override-new-value', '');
             document.getElementById('override-reason').value = '';
             document.getElementById('override-clear').checked = false;
             document.getElementById('override-error').classList.add('d-none');
@@ -898,6 +900,20 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // ========== COLUMN SORTING ==========
+    /* sort-value */
+    // A time cell sorts by its 24-hour value ("1:00 PM" comes after "8:00 AM"), any other by its text.
+    function sortValue(cell) {
+        const time = cell?.querySelector('.time-cell, .absent-time-cell');
+        return time ? (time.dataset.value || '') : (cell?.innerText?.trim() || '');
+    }
+    function compareCells(a, b) {
+        const cellA = sortValue(a), cellB = sortValue(b);
+        const isTime = /^\d\d:\d\d/;
+        const numA = parseFloat(cellA), numB = parseFloat(cellB);
+        if (!isNaN(numA) && !isNaN(numB) && !isTime.test(cellA) && !isTime.test(cellB)) return numA - numB;
+        return cellA.localeCompare(cellB);
+    }
+    /* /sort-value */
     let currentSort = { col: null, dir: 'asc' };
     document.querySelectorAll('.sortable').forEach(th => {
         th.addEventListener('click', function() {
@@ -920,16 +936,7 @@ document.addEventListener('DOMContentLoaded', function() {
             this.classList.add(currentSort.dir === 'asc' ? 'sort-asc' : 'sort-desc');
 
             rows.sort((a, b) => {
-                const cellA = a.cells[col]?.innerText?.trim() || '';
-                const cellB = b.cells[col]?.innerText?.trim() || '';
-
-                const numA = parseFloat(cellA);
-                const numB = parseFloat(cellB);
-                if (!isNaN(numA) && !isNaN(numB)) {
-                    return currentSort.dir === 'asc' ? numA - numB : numB - numA;
-                }
-
-                const cmp = cellA.localeCompare(cellB);
+                const cmp = compareCells(a.cells[col], b.cells[col]);
                 return currentSort.dir === 'asc' ? cmp : -cmp;
             });
 

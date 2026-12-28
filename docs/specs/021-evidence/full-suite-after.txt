@@ -1,0 +1,13 @@
+Full suite of spec 021 at 0805201 (code), one process
+php vendor/bin/phpunit
+
+PHPUnit 10.5.63 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.16
+Time: 04:06.526, Memory: 138.00 MB
+There was 1 failure:
+1) Tests\Feature\Approvals\ApprovalsPageTest::test_s_10_1_nav_count_and_list
+C:\mira\mira\projects\likha-hr-wt021\tests\Feature\Approvals\ApprovalsPageTest.php:160
+FAILURES!
+Tests: 626, Assertions: 168219, Failures: 1.
+
+The same single failure as at 3ed893e (591 tests): the date-bound ApprovalsPageTest line 160.

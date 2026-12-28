@@ -78,7 +78,7 @@
                     <tr>
                         <td class="small">
                             {{ $log->created_at->format('Y-m-d') }}<br>
-                            <span class="text-muted">{{ $log->created_at->format('H:i:s') }}</span>
+                            <span class="text-muted">{{ $log->created_at->format('g:i:s A') }}</span>
                         </td>
                         <td class="small">
                             {{ $log->user?->name ?? '—' }}<br>

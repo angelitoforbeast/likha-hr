@@ -37,7 +37,7 @@
                             {{ strtoupper($run->status) }}
                         </span>
                     </td>
-                    <td>{{ $run->created_at->format('M d, Y H:i') }}</td>
+                    <td>{{ $run->created_at->format('M d, Y g:i A') }}</td>
                     <td class="d-flex gap-1">
                         <a href="{{ route('payroll.show', $run) }}" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-eye"></i> View

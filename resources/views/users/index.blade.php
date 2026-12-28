@@ -127,7 +127,7 @@
                                 @endphp
                                 <span class="badge {{ $badgeClass }}">{{ $user->role_label }}</span>
                             </td>
-                            <td>{{ $user->created_at->format('M d, Y H:i') }}</td>
+                            <td>{{ $user->created_at->format('M d, Y g:i A') }}</td>
                             <td class="text-center">
                                 <div class="btn-group btn-group-sm" role="group">
                                     {{-- Edit button: visible if canEdit --}}

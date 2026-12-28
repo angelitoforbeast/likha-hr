@@ -140,7 +140,7 @@ class DeductedMinutesTest extends PayslipTestCase
         $this->assertStringContainsString('Less: Missing punch (1 day, 480 min) (₱440.00)', $page);
         $this->assertStringContainsString('Late + UT (min) 76 Missing punch (min) 480', $page);
         $this->assertStringContainsString('MISSING PUNCH (1 day) 480m', $page, 'the totals');
-        $this->assertStringContainsString('Nov 20 Missing punch 08:05', $this->payslipRow($new, '2026-11-20'));
+        $this->assertStringContainsString('Nov 20 Missing punch 8:05 AM', $this->payslipRow($new, '2026-11-20'));
     }
 
     #[TestDox('S-017.2.2 a day whose punches are all there but gives no payable minutes keeps its present label')]

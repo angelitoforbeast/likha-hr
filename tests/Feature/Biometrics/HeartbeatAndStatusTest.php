@@ -63,7 +63,7 @@ class HeartbeatAndStatusTest extends BiometricsTestCase
 
         $this->at('2026-11-10 09:10:01');
         $this->assertContains('no_contact', $this->codes());
-        $this->assertStringContainsString('No contact since 09:00', $this->page());
+        $this->assertStringContainsString('No contact since 9:00 AM', $this->page());
 
         $this->heartbeat()->assertOk();
         $this->assertNotContains('no_contact', $this->codes());
@@ -86,7 +86,7 @@ class HeartbeatAndStatusTest extends BiometricsTestCase
         $this->assertNotContains('no_contact', $this->codes());
         $this->at('2026-11-11 08:00:00');
         $this->assertContains('no_contact', $this->codes());
-        $this->assertStringContainsString('No contact since 19:00', $this->page());
+        $this->assertStringContainsString('No contact since 7:00 PM', $this->page());
     }
 
     #[TestDox('S-012.9 the agent alive but the device unreachable: both facts are shown')]

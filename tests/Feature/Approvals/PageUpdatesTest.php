@@ -193,7 +193,9 @@ class PageUpdatesTest extends ApprovalsTestCase
             $this->markTestSkipped('node is not installed on this machine; the script is not run.');
         }
 
-        $script = $this->calendarScript('// ===== requests: pure part =====', '// ===== /requests: page part =====');
+        // The time box the script reads (spec 021), then the script.
+        preg_match('#<script>(.*)</script>#s', file_get_contents(resource_path('views/partials/time-box.blade.php')), $timeBox);
+        $script = $timeBox[1] . $this->calendarScript('// ===== requests: pure part =====', '// ===== /requests: page part =====');
         $harness = <<<'JS'
 const assert = require('assert');
 
@@ -205,7 +207,7 @@ class El {
         const el = this;
         this.classList = {
             add(c) { if (!el.className.split(' ').includes(c)) el.className = (el.className + ' ' + c).trim(); },
-            remove(c) { el.className = el.className.split(' ').filter(x => x !== c).join(' '); },
+            remove(...all) { el.className = el.className.split(' ').filter(x => !all.includes(x)).join(' '); },
             contains(c) { return el.className.split(' ').includes(c); },
         };
     }
@@ -224,6 +226,8 @@ global.document = {
     getElementById: id => byId[id] || null,
     createElement: () => new El(),
     querySelector: () => ({ content: 'token' }),
+    querySelectorAll: () => [],
+    addEventListener() {},
 };
 let posted = [];
 let nextReply = {};
@@ -276,7 +280,7 @@ assert.strictEqual(currentTd.children.length, 1);
 
 (async () => {
     // Change: the new value is in the panel at once.
-    byId.dInput_time_in.value = '08:20';
+    byId.dInput_time_in.value = '8:20 AM';
     byId.dSaveAllReason.value = 'Itinama ang oras';
     nextReply = { success: true, message: 'Request changed. Pending approval.', day_requests: [Object.assign({}, pending, { requested: '8:20 AM' })] };
     changeRequest(5, 'time_in');

@@ -129,11 +129,11 @@
             </tr>
             <tr>
                 <th>Account Created</th>
-                <td>{{ $user->created_at->format('M d, Y H:i:s') }}</td>
+                <td>{{ $user->created_at->format('M d, Y g:i A') }}</td>
             </tr>
             <tr>
                 <th>Last Updated</th>
-                <td>{{ $user->updated_at->format('M d, Y H:i:s') }}</td>
+                <td>{{ $user->updated_at->format('M d, Y g:i A') }}</td>
             </tr>
         </table>
     </div>

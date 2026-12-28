@@ -84,7 +84,7 @@ class BiometricFeedHealth
         $warnings = [];
         $now = Carbon::now('Asia/Manila');
 
-        // "No contact since HH:MM" after 10 minutes of silence, only between 08:00 and 20:00.
+        // "No contact since 7:00 PM" after 10 minutes of silence, only between 08:00 and 20:00.
         $time = $now->format('H:i');
         $watching = $time >= config('biometrics.watch_from', '08:00') && $time < config('biometrics.watch_until', '20:00');
         $silence = (int) config('biometrics.silence_minutes', 10) * 60;
@@ -95,7 +95,7 @@ class BiometricFeedHealth
             } elseif ($now->getTimestamp() - $s['last_contact']->getTimestamp() > $silence) {
                 $since = $s['last_contact']->copy()->setTimezone('Asia/Manila');
                 $warnings[] = ['code' => 'no_contact', 'level' => 'danger',
-                    'message' => 'No contact since ' . $since->format('H:i')
+                    'message' => 'No contact since ' . $since->format('g:i A')
                         . ($since->isSameDay($now) ? '' : ' on ' . $since->format('M d')) . '.'];
             }
         }

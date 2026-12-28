@@ -102,7 +102,7 @@
                                     —
                                 @endif
                             </td>
-                            <td class="small">{{ $run->created_at->format('M d, Y H:i') }}</td>
+                            <td class="small">{{ $run->created_at->format('M d, Y g:i A') }}</td>
                         </tr>
                         @empty
                         <tr>

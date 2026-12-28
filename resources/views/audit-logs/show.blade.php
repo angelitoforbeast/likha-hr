@@ -10,12 +10,12 @@
     $allKeys = array_unique(array_merge(array_keys($old), array_keys($new)));
     sort($allKeys);
 
-    function formatVal($v) {
+    $formatVal = function ($v) {
         if ($v === null) return '<span class="text-muted fst-italic">(null)</span>';
         if (is_bool($v)) return $v ? 'true' : 'false';
         if (is_array($v)) return '<code>' . e(json_encode($v)) . '</code>';
-        return e((string) $v);
-    }
+        return e(\App\Support\ClockTime::label((string) $v));
+    };
 @endphp
 
 @section('content')
@@ -52,7 +52,7 @@
             <tbody>
                 <tr>
                     <th style="width:200px">When</th>
-                    <td>{{ $log->created_at->format('Y-m-d H:i:s') }} ({{ $log->created_at->diffForHumans() }})</td>
+                    <td>{{ $log->created_at->format('Y-m-d g:i:s A') }} ({{ $log->created_at->diffForHumans() }})</td>
                 </tr>
                 <tr>
                     <th>Who</th>
@@ -101,14 +101,14 @@
                 @foreach($allKeys as $key)
                 <tr>
                     <td class="fw-semibold small">{{ $key }}</td>
-                    <td class="small">{!! formatVal($old[$key] ?? null) !!}</td>
+                    <td class="small">{!! $formatVal($old[$key] ?? null) !!}</td>
                     <td class="small">
                         @if(($old[$key] ?? null) !== ($new[$key] ?? null))
                             <span class="bg-warning bg-opacity-25 px-1 rounded">
-                                {!! formatVal($new[$key] ?? null) !!}
+                                {!! $formatVal($new[$key] ?? null) !!}
                             </span>
                         @else
-                            {!! formatVal($new[$key] ?? null) !!}
+                            {!! $formatVal($new[$key] ?? null) !!}
                         @endif
                     </td>
                 </tr>

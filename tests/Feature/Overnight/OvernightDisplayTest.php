@@ -18,7 +18,7 @@ class OvernightDisplayTest extends OvernightTestCase
 
         $cell = $this->cell($this->calendar($this->c), $this->w, self::D);
 
-        $this->assertStringContainsString('data-time-out-display="01:11 AM (next day)"', $cell);
+        $this->assertStringContainsString('data-time-out-display="1:11 AM (next day)"', $cell);
         $this->assertStringContainsString('data-time-out="01:11:00"', $cell);
         $this->assertStringContainsString('data-time-in-display="11:12 AM"', $cell);
     }
@@ -34,7 +34,7 @@ class OvernightDisplayTest extends OvernightTestCase
             ->assertStatus(200)
             ->getContent();
 
-        $this->assertMatchesRegularExpression('/data-field="time_out"\s+data-value="01:11"\s*>\s*01:11 \(next day\)/', $html);
-        $this->assertMatchesRegularExpression('/data-field="time_in"\s+data-value="11:12"\s*>\s*11:12\s/', $html);
+        $this->assertMatchesRegularExpression('/data-field="time_out"\s+data-value="01:11:00"\s*>\s*1:11 AM \(next day\)/', $html);
+        $this->assertMatchesRegularExpression('/data-field="time_in"\s+data-value="11:12:00"\s*>\s*11:12 AM\s/', $html);
     }
 }

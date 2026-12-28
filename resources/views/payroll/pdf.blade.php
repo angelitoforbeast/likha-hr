@@ -29,7 +29,7 @@
         Run #{{ $run->id }} |
         {{ $run->cutoff_start->format('M d') }} — {{ $run->cutoff_end->format('M d, Y') }} |
         Status: {{ strtoupper($run->status) }} |
-        Generated: {{ now()->format('M d, Y H:i') }}
+        Generated: {{ now()->format('M d, Y g:i A') }}
     </div>
 
     <table>

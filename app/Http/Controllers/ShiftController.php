@@ -43,6 +43,9 @@ class ShiftController extends Controller
             'grace_out_minutes'                     => 'required|integer|min:0|max:120',
             'lunch_inference_window_before_minutes' => 'required|integer|min:0|max:120',
             'lunch_inference_window_after_minutes'  => 'required|integer|min:0|max:120',
+        ], [
+            // The pages send 24-hour times; this is what a person reads if other text gets here.
+            '*.date_format' => 'Type a time like 7:00 PM.',
         ]);
 
         Shift::create($validated);
@@ -71,6 +74,9 @@ class ShiftController extends Controller
             'grace_out_minutes'                     => 'required|integer|min:0|max:120',
             'lunch_inference_window_before_minutes' => 'required|integer|min:0|max:120',
             'lunch_inference_window_after_minutes'  => 'required|integer|min:0|max:120',
+        ], [
+            // The pages send 24-hour times; this is what a person reads if other text gets here.
+            '*.date_format' => 'Type a time like 7:00 PM.',
         ]);
 
         $shift->update($validated);

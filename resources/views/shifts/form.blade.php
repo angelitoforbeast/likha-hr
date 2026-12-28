@@ -32,7 +32,7 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <label for="start_time" class="form-label fw-semibold">Start Time <span class="text-danger">*</span></label>
-                            <input type="time" name="start_time" id="start_time"
+                            <input type="text" name="start_time" id="start_time" data-time-box placeholder="7:00 PM" autocomplete="off"
                                    class="form-control @error('start_time') is-invalid @enderror"
                                    value="{{ old('start_time', $shift ? \Carbon\Carbon::parse($shift->start_time)->format('H:i') : '08:00') }}"
                                    required>
@@ -42,7 +42,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="end_time" class="form-label fw-semibold">End Time <span class="text-danger">*</span></label>
-                            <input type="time" name="end_time" id="end_time"
+                            <input type="text" name="end_time" id="end_time" data-time-box placeholder="7:00 PM" autocomplete="off"
                                    class="form-control @error('end_time') is-invalid @enderror"
                                    value="{{ old('end_time', $shift ? \Carbon\Carbon::parse($shift->end_time)->format('H:i') : '17:00') }}"
                                    required>
@@ -56,7 +56,7 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <label for="lunch_start" class="form-label fw-semibold">Lunch Start <span class="text-danger">*</span></label>
-                            <input type="time" name="lunch_start" id="lunch_start"
+                            <input type="text" name="lunch_start" id="lunch_start" data-time-box placeholder="7:00 PM" autocomplete="off"
                                    class="form-control @error('lunch_start') is-invalid @enderror"
                                    value="{{ old('lunch_start', $shift ? \Carbon\Carbon::parse($shift->lunch_start)->format('H:i') : '12:00') }}"
                                    required>
@@ -66,7 +66,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="lunch_end" class="form-label fw-semibold">Lunch End <span class="text-danger">*</span></label>
-                            <input type="time" name="lunch_end" id="lunch_end"
+                            <input type="text" name="lunch_end" id="lunch_end" data-time-box placeholder="7:00 PM" autocomplete="off"
                                    class="form-control @error('lunch_end') is-invalid @enderror"
                                    value="{{ old('lunch_end', $shift ? \Carbon\Carbon::parse($shift->lunch_end)->format('H:i') : '13:00') }}"
                                    required>
@@ -166,3 +166,7 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+@include('partials.time-box')
+@endpush

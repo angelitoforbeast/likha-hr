@@ -78,9 +78,9 @@ class OvernightRawPunchesTest extends OvernightTestCase
         $rendered = $this->renderWithPageScript($this->rawPunches(self::D)->json());
 
         $this->assertSame([
-            '11:12:00  (11:12:00 AM)',
-            '16:00:00  (4:00:00 PM)',
-            '16:59:00  (4:59:00 PM)',
+            '11:12:00 AM',
+            '4:00:00 PM',
+            '4:59:00 PM',
             '1:11:04 AM (next day)',
         ], $rendered['modal']);
         $this->assertSame('4 punches total.', $rendered['count']);
@@ -89,7 +89,7 @@ class OvernightRawPunchesTest extends OvernightTestCase
         foreach (['time_in', 'lunch_out', 'lunch_in'] as $field) {
             $this->assertStringContainsString('<option value="01:11:04" disabled>1:11:04 AM (next day)</option>', $rendered[$field], $field);
         }
-        $this->assertStringContainsString('<option value="16:59:00">16:59:00</option>', $rendered['time_out']);
+        $this->assertStringContainsString('<option value="16:59:00">4:59:00 PM</option>', $rendered['time_out']);
     }
 
     #[TestDox('S-011.2 window edges: 05:59 of D+1 is included and 06:00 is not')]
@@ -241,7 +241,7 @@ class OvernightRawPunchesTest extends OvernightTestCase
 
         $rendered = $this->renderWithPageScript($this->rawPunches(self::D, $this->w)->json(), false);
         $this->assertStringContainsString('<option value="01:11:04" disabled>1:11:04 AM (next day)</option>', $rendered['time_out']);
-        $this->assertStringContainsString('<option value="11:12:00">11:12:00</option>', $rendered['time_out']);
+        $this->assertStringContainsString('<option value="11:12:00">11:12:00 AM</option>', $rendered['time_out']);
 
         // Why: with no time in to be before, the saved 01:11:04 stays on D (the rule of spec 009).
         $this->saveAll($this->c, $this->w, self::D, ['time_out' => '01:11:04'])->assertStatus(200);

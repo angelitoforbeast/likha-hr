@@ -80,7 +80,7 @@ class TimeBoxTest extends AmPmTestCase
     public function test_s_021_1_4_not_a_time(): void
     {
         foreach ($this->type(['25:00', '24:00', '7:75', '7:5 pm', '13 pm', '0:30 pm', '19:00 am', '0', 'abc', '7:00 PMx', '<b>7</b>']) as $text => $result) {
-            $this->assertSame([$text, '', 'refused'], $result, "'{$text}'");
+            $this->assertSame([(string) $text, '', 'refused'], $result, "'{$text}'");
         }
 
         $this->assertSame(['Type a time like 7:00 PM.', false, true, 1, true, false], $this->node(<<<'JS'
@@ -103,7 +103,7 @@ class TimeBoxTest extends AmPmTestCase
             'again' => ['7:58 AM', '07:58:12'],
             'away and back' => ['7:58 AM', '07:58:12'],
             'changed' => ['7:59 AM', '07:59'],
-            'with seconds' => ['7:58:00 AM', '07:58:00'],
+            'with seconds' => ['7:58 AM', '07:58:00'],
             'emptied' => ['', ''],
             'cleared by the page' => ['', ''],
         ], $this->node(<<<'JS'

@@ -21,7 +21,7 @@
 </head>
 <body onload="window.print()">
     <h2>Attendance Report</h2>
-    <div class="subtitle">{{ $startDate }} to {{ $endDate }} | Generated: {{ now()->format('M d, Y H:i') }}</div>
+    <div class="subtitle">{{ $startDate }} to {{ $endDate }} | Generated: {{ now()->format('M d, Y g:i A') }}</div>
 
     <table>
         <thead>
@@ -47,10 +47,10 @@
                 <td class="text-left">{{ $day->employee->full_name ?? '' }}</td>
                 <td>{{ $day->work_date->format('m/d') }}</td>
                 <td>{{ $day->shift->name ?? '' }}</td>
-                <td>{{ $day->time_in ? \Carbon\Carbon::parse($day->time_in)->format('H:i') : '' }}</td>
-                <td>{{ $day->lunch_out ? \Carbon\Carbon::parse($day->lunch_out)->format('H:i') : '' }}</td>
-                <td>{{ $day->lunch_in ? \Carbon\Carbon::parse($day->lunch_in)->format('H:i') : '' }}</td>
-                <td>{{ $day->time_out ? \Carbon\Carbon::parse($day->time_out)->format('H:i') : '' }}</td>
+                <td>{{ $day->time_in ? \Carbon\Carbon::parse($day->time_in)->format('g:i A') : '' }}</td>
+                <td>{{ $day->lunch_out ? \Carbon\Carbon::parse($day->lunch_out)->format('g:i A') : '' }}</td>
+                <td>{{ $day->lunch_in ? \Carbon\Carbon::parse($day->lunch_in)->format('g:i A') : '' }}</td>
+                <td>{{ $day->timeOutLabel('g:i A') }}</td>
                 <td>{{ $day->computed_work_minutes }}</td>
                 <td class="{{ $day->computed_late_minutes > 0 ? 'late' : '' }}">{{ $day->computed_late_minutes }}</td>
                 <td>{{ $day->computed_early_minutes }}</td>

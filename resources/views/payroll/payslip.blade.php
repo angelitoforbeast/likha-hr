@@ -338,10 +338,10 @@
                         <div class="text-dark fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> {{ $warning }}</div>
                         @endforeach
                     </td>
-                    <td class="text-center">{{ $bd['time_in'] ?? '—' }}</td>
-                    <td class="text-center">{{ $bd['lunch_out'] ?? '—' }}</td>
-                    <td class="text-center">{{ $bd['lunch_in'] ?? '—' }}</td>
-                    <td class="text-center">{{ $bd['time_out'] ?? '—' }}</td>
+                    <td class="text-center" style="white-space:nowrap;">{{ \App\Support\ClockTime::label($bd['time_in'] ?? null) ?? '—' }}</td>
+                    <td class="text-center" style="white-space:nowrap;">{{ \App\Support\ClockTime::label($bd['lunch_out'] ?? null) ?? '—' }}</td>
+                    <td class="text-center" style="white-space:nowrap;">{{ \App\Support\ClockTime::label($bd['lunch_in'] ?? null) ?? '—' }}</td>
+                    <td class="text-center" style="white-space:nowrap;">{{ \App\Support\ClockTime::label($bd['time_out'] ?? null) ?? '—' }}</td>
                     <td class="text-end">{{ $isBeforeStart ? '—' : ($bd['hours'] ?? 0) . 'h' }}</td>
                     @if($bdMinutes['missing'] > 0)
                     <td class="text-end text-danger" colspan="2">Missing punch {{ $bdMinutes['missing'] }}m</td>
@@ -433,7 +433,7 @@
         </div>
 
         <div class="mt-3 mb-3 small text-muted text-center">
-            Generated on {{ now()->format('M d, Y h:i A') }} &bull; Payroll Run #{{ $run->id }}
+            Generated on {{ now()->format('M d, Y g:i A') }} &bull; Payroll Run #{{ $run->id }}
         </div>
     </div>
 </div>

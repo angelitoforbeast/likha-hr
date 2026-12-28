@@ -107,7 +107,7 @@ class ShownTimesTest extends AmPmTestCase
         $this->assertStringContainsString('data-value="08:03:00"', $html, 'the cell keeps the 24-hour value, seconds included');
         $this->assertSame(1, preg_match('#/\* sort-value \*/(.*?)/\* /sort-value \*/#s', $html, $m));
         $this->assertSame(['', '08:03:00', '13:00:00', '17:00:00'], $this->node($m[1] . <<<'JS'
-            const cell = time => ({ innerText: 'as shown', querySelector: s => s === '.time-cell' ? { dataset: { value: time } } : null });
+            const cell = time => ({ innerText: 'as shown', querySelector: s => s.includes('.time-cell') ? { dataset: { value: time } } : null });
             out = ['13:00:00', '', '08:03:00', '17:00:00'].map(cell).sort((a, b) => compareCells(a, b)).map(sortValue);
             const text = t => ({ innerText: t, querySelector: () => null });
             if (compareCells(text('9'), text('10')) >= 0 || compareCells(text('Ana'), text('Ben')) >= 0) throw new Error('the other columns sort as before');

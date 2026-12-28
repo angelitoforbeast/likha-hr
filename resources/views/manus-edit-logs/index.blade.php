@@ -45,7 +45,7 @@
                 <tbody>
                     @foreach($logs as $log)
                     <tr>
-                        <td class="text-nowrap">{{ $log->datetime->format('Y-m-d H:i') }}</td>
+                        <td class="text-nowrap">{{ $log->datetime->format('Y-m-d g:i A') }}</td>
                         <td>
                             @if($log->action === 'ADD')
                                 <span class="badge bg-success">ADD</span>

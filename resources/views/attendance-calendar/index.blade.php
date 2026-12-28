@@ -369,10 +369,10 @@
                                     . ' data-lunch-out="' . ($att->lunch_out ? \Carbon\Carbon::parse($att->lunch_out)->format('H:i:s') : '') . '"'
                                     . ' data-lunch-in="' . ($att->lunch_in ? \Carbon\Carbon::parse($att->lunch_in)->format('H:i:s') : '') . '"'
                                     . ' data-time-out="' . ($att->time_out ? \Carbon\Carbon::parse($att->time_out)->format('H:i:s') : '') . '"'
-                                    . ' data-time-in-display="' . ($att->time_in ? \Carbon\Carbon::parse($att->time_in)->format('h:i A') : '-') . '"'
-                                    . ' data-lunch-out-display="' . ($att->lunch_out ? \Carbon\Carbon::parse($att->lunch_out)->format('h:i A') : '-') . '"'
-                                    . ' data-lunch-in-display="' . ($att->lunch_in ? \Carbon\Carbon::parse($att->lunch_in)->format('h:i A') : '-') . '"'
-                                    . ' data-time-out-display="' . ($att->time_out ? $att->timeOutLabel('h:i A') : '-') . '"'
+                                    . ' data-time-in-display="' . ($att->time_in ? \Carbon\Carbon::parse($att->time_in)->format('g:i A') : '-') . '"'
+                                    . ' data-lunch-out-display="' . ($att->lunch_out ? \Carbon\Carbon::parse($att->lunch_out)->format('g:i A') : '-') . '"'
+                                    . ' data-lunch-in-display="' . ($att->lunch_in ? \Carbon\Carbon::parse($att->lunch_in)->format('g:i A') : '-') . '"'
+                                    . ' data-time-out-display="' . ($att->time_out ? $att->timeOutLabel('g:i A') : '-') . '"'
                                     . ' data-work="' . ($att->computed_work_minutes ?? 0) . '"'
                                     . ' data-late="' . ($att->computed_late_minutes ?? 0) . '"'
                                     . ' data-early="' . ($att->computed_early_minutes ?? 0) . '"'
@@ -465,16 +465,16 @@
                                 <select class="form-select form-select-sm" id="dShiftSelect" style="max-width:320px" onchange="onShiftDropdownChange()">
                                     @foreach($shifts as $shift)
                                         @php
-                                            $sStart = \Carbon\Carbon::parse($shift->start_time)->format('H:i');
-                                            $sEnd   = \Carbon\Carbon::parse($shift->end_time)->format('H:i');
-                                            $lStart = \Carbon\Carbon::parse($shift->lunch_start)->format('H:i');
-                                            $lEnd   = \Carbon\Carbon::parse($shift->lunch_end)->format('H:i');
+                                            $sStart = \Carbon\Carbon::parse($shift->start_time)->format('g:i A');
+                                            $sEnd   = \Carbon\Carbon::parse($shift->end_time)->format('g:i A');
+                                            $lStart = \Carbon\Carbon::parse($shift->lunch_start)->format('g:i A');
+                                            $lEnd   = \Carbon\Carbon::parse($shift->lunch_end)->format('g:i A');
                                         @endphp
                                         <option value="{{ $shift->id }}"
                                                 data-start="{{ \Carbon\Carbon::parse($shift->start_time)->format('g:i A') }}"
                                                 data-end="{{ \Carbon\Carbon::parse($shift->end_time)->format('g:i A') }}"
                                                 data-lunch-start="{{ \Carbon\Carbon::parse($shift->lunch_start)->format('g:i A') }}"
-                                                data-lunch-end="{{ \Carbon\Carbon::parse($shift->lunch_end)->format('g:i A') }}">{{ $shift->name }} ({{ $sStart }}-{{ $sEnd }}, Lunch {{ $lStart }}-{{ $lEnd }})</option>
+                                                data-lunch-end="{{ \Carbon\Carbon::parse($shift->lunch_end)->format('g:i A') }}">{{ $shift->name }} ({{ $sStart }} - {{ $sEnd }}, Lunch {{ $lStart }} - {{ $lEnd }})</option>
                                     @endforeach
                                 </select>
                                 <div class="small text-muted mt-1" id="dShiftChangedNote" style="display:none">
@@ -512,14 +512,15 @@
                             <td class="text-muted align-top pt-2">{{ $tf['label'] }}</td>
                             <td>
                                 <div class="d-flex gap-1 align-items-center flex-wrap">
-                                    <input type="time" step="1" class="form-control form-control-sm time-input"
+                                    <input type="text" class="form-control form-control-sm time-input"
+                                           data-time-box placeholder="7:00 PM" autocomplete="off" aria-label="{{ $tf['label'] }}"
                                            id="dInput_{{ $tf['field'] }}" data-field="{{ $tf['field'] }}"
                                            oninput="markAllDirty()"
                                            style="max-width:130px">
                                     <select class="form-select form-select-sm punch-picker"
                                             data-target="dInput_{{ $tf['field'] }}"
                                             title="Pick from raw punches"
-                                            style="max-width:110px">
+                                            style="max-width:130px">
                                         <option value="">Punches…</option>
                                     </select>
                                     <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 time-clear-btn"
@@ -685,8 +686,8 @@
                 <input type="hidden" id="editAttDayId">
                 <input type="hidden" id="editField">
                 <div class="mb-2">
-                    <label class="form-label small fw-semibold" id="editFieldLabel">Time</label>
-                    <input type="time" class="form-control form-control-sm" id="editTimeValue">
+                    <label class="form-label small fw-semibold" id="editFieldLabel" for="editTimeValue">Time</label>
+                    <input type="text" class="form-control form-control-sm" id="editTimeValue" data-time-box placeholder="7:00 PM" autocomplete="off">
                 </div>
                 <div class="mb-2">
                     <label class="form-label small fw-semibold">Reason <span class="text-danger">*</span></label>
@@ -806,20 +807,20 @@
                     <div class="fw-semibold small mb-2"><i class="bi bi-stopwatch"></i> Set custom times (same for ALL selected):</div>
                     <div class="row g-2 mb-2">
                         <div class="col-6 col-md-3">
-                            <label class="small text-muted">Time In</label>
-                            <input type="time" step="1" class="form-control form-control-sm" id="bulkTimeIn">
+                            <label class="small text-muted" for="bulkTimeIn">Time In</label>
+                            <input type="text" class="form-control form-control-sm" id="bulkTimeIn" data-time-box placeholder="7:00 PM" autocomplete="off">
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="small text-muted">Lunch Out</label>
-                            <input type="time" step="1" class="form-control form-control-sm" id="bulkLunchOut">
+                            <label class="small text-muted" for="bulkLunchOut">Lunch Out</label>
+                            <input type="text" class="form-control form-control-sm" id="bulkLunchOut" data-time-box placeholder="7:00 PM" autocomplete="off">
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="small text-muted">Lunch In</label>
-                            <input type="time" step="1" class="form-control form-control-sm" id="bulkLunchIn">
+                            <label class="small text-muted" for="bulkLunchIn">Lunch In</label>
+                            <input type="text" class="form-control form-control-sm" id="bulkLunchIn" data-time-box placeholder="7:00 PM" autocomplete="off">
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="small text-muted">Time Out</label>
-                            <input type="time" step="1" class="form-control form-control-sm" id="bulkTimeOut">
+                            <label class="small text-muted" for="bulkTimeOut">Time Out</label>
+                            <input type="text" class="form-control form-control-sm" id="bulkTimeOut" data-time-box placeholder="7:00 PM" autocomplete="off">
                         </div>
                     </div>
                     <button type="button" class="btn btn-success btn-sm w-100" onclick="doBulkSetTimes()">
@@ -866,6 +867,7 @@
 @endsection
 
 @push('scripts')
+@include('partials.time-box')
 <script>
     function toggleFilters() {
         const ft = document.getElementById('filterType').value;
@@ -976,8 +978,8 @@
             const input = document.getElementById(f.inputId);
             if (!input) return;
             if (selected.length === 0) {
-                input.value = '';
-                input.placeholder = '--:--:-- --';
+                TimeBox.set(input, '');
+                input.placeholder = '7:00 PM';
                 return;
             }
             const values = new Set();
@@ -991,19 +993,16 @@
                 }
             });
             if (values.size === 1) {
-                // All selected employees share the same value — prefill (with seconds).
-                const v = Array.from(values)[0];
-                const parts = v.split(':');
-                while (parts.length < 3) parts.push('00');
-                input.value = parts.slice(0, 3).map(p => p.padStart(2, '0')).join(':');
+                // All selected employees share the same value — prefill (its seconds are kept).
+                TimeBox.set(input, Array.from(values)[0]);
                 input.placeholder = 'same for all selected';
             } else if (values.size > 1) {
                 // Selected employees have different existing values — leave blank; hint at variance.
-                input.value = '';
+                TimeBox.set(input, '');
                 input.placeholder = 'varies (' + values.size + ' different) — type to override';
             } else {
                 // Nobody has a value yet — blank with default placeholder.
-                input.value = '';
+                TimeBox.set(input, '');
                 input.placeholder = 'blank — no existing value';
             }
         });
@@ -1016,11 +1015,18 @@
         sendBulkAction('fill_from_shift', '📅 Fill Whole Day from Shift', {});
     }
     function doBulkSetTimes() {
+        if (!TimeBox.ready(['bulkTimeIn', 'bulkLunchOut', 'bulkLunchIn', 'bulkTimeOut'])) {
+            const unclear = document.getElementById('bulkResult');
+            unclear.textContent = TimeBox.UNCLEAR;
+            unclear.className = 'small text-danger';
+            unclear.style.display = '';
+            return;
+        }
         const t = {
-            time_in:   document.getElementById('bulkTimeIn').value   || null,
-            lunch_out: document.getElementById('bulkLunchOut').value || null,
-            lunch_in:  document.getElementById('bulkLunchIn').value  || null,
-            time_out:  document.getElementById('bulkTimeOut').value  || null,
+            time_in:   TimeBox.get('bulkTimeIn')   || null,
+            lunch_out: TimeBox.get('bulkLunchOut') || null,
+            lunch_in:  TimeBox.get('bulkLunchIn')  || null,
+            time_out:  TimeBox.get('bulkTimeOut')  || null,
         };
         if (!t.time_in && !t.lunch_out && !t.lunch_in && !t.time_out) {
             const result = document.getElementById('bulkResult');
@@ -1731,12 +1737,16 @@
         const td     = currentTd;
         const input  = document.getElementById('dInput_' + field);
         const reason = (document.getElementById('dSaveAllReason').value || '').trim();
-        if (!input || !input.value || reason.length < 3) {
+        if (input && !TimeBox.ready([input])) {
+            requestMessage(TimeBox.UNCLEAR, false);
+            return;
+        }
+        if (!input || !TimeBox.get(input) || reason.length < 3) {
             requestMessage('Type the new time and a reason in the form below, then press Change again.', false);
             if (input) input.focus();
             return;
         }
-        requestPost('{{ url("/attendance-requests") }}/' + id + '/change', { new_value: input.value, reason: reason })
+        requestPost('{{ url("/attendance-requests") }}/' + id + '/change', { new_value: TimeBox.get(input), reason: reason })
             .then(data => {
                 if (data.success) {
                     modalHasChanges = true;
@@ -1916,8 +1926,8 @@
                              + ' &rarr; <span class="text-success fw-semibold">' + newT + '</span>';
                     } else {
                         label = fieldLabels[ov.field] || ov.field;
-                        const oldVal = escHtml(ov.old_value || '(empty)');
-                        const newVal = escHtml(ov.new_value || '(empty)');
+                        const oldVal = escHtml(TimeBox.label(ov.old_value, true) || '(empty)');
+                        const newVal = escHtml(TimeBox.label(ov.new_value, true) || '(empty)');
                         body = '<span class="text-danger text-decoration-line-through">' + oldVal + '</span>'
                              + ' &rarr; <span class="text-success fw-semibold">' + newVal + '</span>';
                     }
@@ -1961,21 +1971,16 @@
         }
     }
 
-    // Prefill a time input with H:i:s from an H:i value (adds ':00' seconds if not present).
-    function setTimeInputValue(inputId, hhmm) {
-        const el = document.getElementById(inputId);
-        if (!el) return;
-        if (!hhmm) { el.value = ''; return; }
-        const parts = hhmm.split(':');
-        while (parts.length < 3) parts.push('00');
-        el.value = parts.slice(0, 3).map(p => p.padStart(2, '0')).join(':');
+    // Puts a stored time (24-hour, with its seconds) in a time box, which shows it as 7:00 PM.
+    function setTimeInputValue(inputId, stored) {
+        TimeBox.set(inputId, stored || '');
     }
 
     /* raw-punch-render */
     // How one raw punch reads. A punch of the next date (the time out of a shift that ran past
     // midnight) is marked, so it never reads as a punch of this date.
     function rawPunchText(p) {
-        return p.next_day ? `${p.time_display} (next day)` : `${p.time}  (${p.time_display})`;
+        return p.next_day ? `${p.time_display} (next day)` : p.time_display;
     }
     // The options of one punch picker. A next-day punch can only be picked as the time out, and
     // only when the day already has a time in: the save stores the time of day and the compute
@@ -1985,7 +1990,7 @@
         let html = '<option value="">Punches…</option>';
         punches.forEach(pu => {
             if (!pu.next_day) {
-                html += `<option value="${pu.time}">${pu.time}</option>`;
+                html += `<option value="${pu.time}">${rawPunchText(pu)}</option>`;
                 return;
             }
             const disabled = field === 'time_out' && hasTimeIn ? '' : ' disabled';
@@ -2391,7 +2396,7 @@
         fieldsToClear.add(field);
         const input = document.getElementById('dInput_' + field);
         const flag  = document.getElementById('dClearFlag_' + field);
-        if (input) { input.value = ''; input.disabled = true; }
+        if (input) { TimeBox.set(input, ''); input.disabled = true; }
         if (flag)  flag.style.display = '';
         markAllDirty();
     }
@@ -2428,14 +2433,19 @@
             return;
         }
 
+        if (!TimeBox.ready(['dInput_time_in', 'dInput_lunch_out', 'dInput_lunch_in', 'dInput_time_out'])) {
+            flashMessage(msg, TimeBox.UNCLEAR, false);
+            return;
+        }
+
         const payload = {
             employee_id: currentTd.dataset.employeeId,
             date:        currentTd.dataset.date,
             reason:      reason,
-            time_in:     document.getElementById('dInput_time_in').value   || null,
-            lunch_out:   document.getElementById('dInput_lunch_out').value || null,
-            lunch_in:    document.getElementById('dInput_lunch_in').value  || null,
-            time_out:    document.getElementById('dInput_time_out').value  || null,
+            time_in:     TimeBox.get('dInput_time_in')   || null,
+            lunch_out:   TimeBox.get('dInput_lunch_out') || null,
+            lunch_in:    TimeBox.get('dInput_lunch_in')  || null,
+            time_out:    TimeBox.get('dInput_time_out')  || null,
             clear_fields: Array.from(fieldsToClear),
             // OT is saved separately via its own button/section — never bundled in Save All
         };
@@ -2536,7 +2546,7 @@
             picker.addEventListener('change', function () {
                 if (!this.value) return;
                 const target = document.getElementById(this.dataset.target);
-                if (target) target.value = this.value;
+                if (target) TimeBox.set(target, this.value);
             });
         });
 
@@ -2618,11 +2628,15 @@
                 const input  = document.getElementById('dInput_'  + field);
                 const reason = document.getElementById('dReason_' + field);
                 const msg    = document.getElementById('dMsg_'    + field);
-                const newVal = input?.value || '';
+                const newVal = input ? TimeBox.get(input) : '';
                 const reasonVal = (reason?.value || '').trim();
 
                 msg.style.display = 'none';
 
+                if (input && !TimeBox.ready([input])) {
+                    flashMessage(msg, TimeBox.UNCLEAR, false);
+                    return;
+                }
                 if (reasonVal.length < 3) {
                     msg.textContent = 'Reason is required (min 3 characters).';
                     msg.className = 'small mt-1 text-danger';
@@ -2684,7 +2698,7 @@
         document.getElementById('editAttDayId').value = attId;
         document.getElementById('editField').value = field;
         document.getElementById('editFieldLabel').textContent = fieldLabels[field] || field;
-        document.getElementById('editTimeValue').value = span.dataset.rawValue || '';
+        TimeBox.set('editTimeValue', span.dataset.rawValue || '');
         document.getElementById('editReason').value = '';
         document.getElementById('editError').style.display = 'none';
         document.getElementById('editSuccess').style.display = 'none';
@@ -2694,14 +2708,15 @@
     }
 
     function clearTimeValue() {
-        document.getElementById('editTimeValue').value = '';
+        TimeBox.set('editTimeValue', '');
         saveOverride();
     }
 
     function saveOverride() {
         const attDayId = document.getElementById('editAttDayId').value;
         const field = document.getElementById('editField').value;
-        const newValue = document.getElementById('editTimeValue').value || null;
+        if (!TimeBox.ready(['editTimeValue'])) return;
+        const newValue = TimeBox.get('editTimeValue') || null;
         const reason = document.getElementById('editReason').value.trim();
 
         if (!reason || reason.length < 3) {

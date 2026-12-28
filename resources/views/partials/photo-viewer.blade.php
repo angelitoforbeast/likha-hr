@@ -2,10 +2,10 @@
 <style>
     .photo-strip { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
     .photo-thumb { width: 72px; height: 72px; padding: 0; border: 1px solid #ced4da; border-radius: 6px; background: #e9ecef; overflow: hidden; }
-    .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; font-size: .7rem; }
+    .photo-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; font-size: .7rem; }
     .photo-thumb:hover, .photo-thumb:focus-visible { border-color: #0d6efd; box-shadow: 0 0 0 2px rgba(13, 110, 253, .35); outline: 0; }
     .photo-none { font-size: .85rem; color: #6c757d; }
-    #photoViewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, .92); color: #fff; overflow: hidden; }
+    #photoViewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #111; color: #fff; overflow: hidden; }
     #photoViewer::backdrop { background: transparent; }
     #photoViewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
     #photoViewer .pv-bar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem .75rem; }

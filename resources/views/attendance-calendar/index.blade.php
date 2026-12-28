@@ -1260,6 +1260,10 @@
         .catch(() => { if (btn) btn.disabled = false; otShowMessage('Network error.', false); });
     }
 
+    // "Add at least one photo" has been answered once one is added.
+    photoTrays.ot.box.addEventListener('photos', function (event) {
+        if (event.detail) document.getElementById('dOtMsg').style.display = 'none';
+    });
     // "Send photos" shows once there is something to send.
     photoTrays.more.box.addEventListener('photos', function (event) {
         document.getElementById('dSendMorePhotosBtn').style.display = event.detail ? '' : 'none';

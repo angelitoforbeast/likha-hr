@@ -187,6 +187,19 @@ class AnswerTest extends ExcelCheckTestCase
         }
     }
 
+    public function test_s_023_2_5_rice_on_days_without_an_employment_status(): void
+    {
+        $lito = $this->worker('Lito Ramos');
+        $this->benefit($lito, 'Rice Allowance', 23);
+        $this->gapInStatus($lito);
+        $this->computeRun();
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['allowance' => ['Rice Allowance', 13, 23.0], 'attendance' => $this->sheetDays()]);
+        $card = $this->card($this->upload($file, $this->h)->getContent(), $lito);
+        $this->assertStringContainsString('The Excel counts 13 days, the site 11 days.', $card);
+        $this->assertStringContainsString('and does not count a day without an employment status.', $card);
+        $this->assertSame(1, substr_count($card, 'No employment status for these days'), $card);
+    }
+
     public function test_s_023_2_5_no_employment_status_in_the_whole_cutoff(): void
     {
         $lito = $this->worker('Lito Ramos');

@@ -839,7 +839,7 @@ As the owner, I want no old payroll lowered by accident.
 
 ## Slice 023 – HR checks the payroll Excel against a run, and creates one, without seeing the pay
 
-Slice 023: 52 tests, 0 failed, 0 blocked, 0 skipped
+Slice 023: 56 tests, 0 failed, 0 blocked, 0 skipped
 
 Tests live in `tests/Feature/ExcelCheck/`, on the draft for Nov 11–25, 2026 with invented people. `PayrollXlsx` builds an Excel in HR's layout.
 
@@ -858,7 +858,7 @@ As HR, I want to upload the payroll Excel and be told who is not the same and wh
 | S-023.2.2 | happy | One person differs: both nets, the line, the day, the link | `AnswerTest::test_s_023_2_2_one_person_differs` | Passed · 2026-12-29 · auto |
 | S-023.2.3 | edge | Two half days as one absence in the Excel, 480 minutes on the site: the same | `AnswerTest::test_s_023_2_3_half_days_counted_in_two_ways` | Passed · 2026-12-29 · auto |
 | S-023.2.4 | edge | Under 1 peso is listed as rounding; 1 peso is a difference | `AnswerTest::test_s_023_2_4_*` (2 tests) | Passed · 2026-12-29 · auto |
-| S-023.2.5 | happy | Reasons: overtime waiting, typed without hours, allowance and rent added by hand, a request on the day, late minutes, holidays, days without an employment status, a deduction on one side, another rate | `AnswerTest::test_s_023_2_5_*` (11 tests) | Passed · 2026-12-29 · auto |
+| S-023.2.5 | happy | Reasons: overtime waiting, typed without hours, allowance and rent added by hand, a request on the day, late minutes, holidays, days without an employment status, a deduction on one side, another rate | `AnswerTest::test_s_023_2_5_*` (15 tests) | Passed · 2026-12-29 · auto |
 | S-023.2.6 | edge | Two payslip tabs of one person are added together | `AnswerTest::test_s_023_2_6_two_tabs_of_one_person` | Passed · 2026-12-29 · auto |
 | S-023.2.7 | edge | The site changed after the run was computed: said, with what a recompute gives; not for a final run | `AnswerTest::test_s_023_2_7_the_site_has_newer_data` | Passed · 2026-12-29 · auto |
 | S-023.3.1 | happy | Only in the Excel, only on the site, and why | `NeedsCheckingTest::test_s_023_3_1_*` (2 tests) | Passed · 2026-12-29 · auto |

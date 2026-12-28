@@ -1,5 +1,5 @@
-# Full suite at the commit "no pay in the log ... (spec 023)", one process, 2026-12-29
-# Tests: 707, Assertions: 193831, Failures: 1 (ApprovalsPageTest.php:160, the known date-bound one)
+# Full suite at 2340409 (023 merged with ac6becc), one process, 2026-12-29
+# Tests: 737, Assertions: 205176, Failures: 1 (ApprovalsPageTest.php:160, the known date-bound one)
 # Failed:
  [ ] S-10.1 the nav shows the count of entries and the list shows each entry in full
-# Passed: 706
+# Passed: 736 # Later: one more test (rice on days without a status) and the documents; no change in app, routes or views.

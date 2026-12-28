@@ -47,7 +47,8 @@ class NoStatusRunPageTest extends NoStatusTestCase
         );
         foreach ([$none, $ended] as $employee) {
             $this->assertStringContainsString($employee->full_name, $text);
-            $this->assertStringContainsString('href="' . route('employees.edit', $employee) . '#employment-status"', $block);
+            // Both have no status today either: fixed on the Missing Status screen (spec 022).
+            $this->assertStringContainsString('href="' . $this->screenOf($employee) . '"', $block);
         }
         foreach ([$reg, $training, $late] as $employee) {
             $this->assertStringNotContainsString($employee->full_name, $text);
@@ -62,6 +63,48 @@ class NoStatusRunPageTest extends NoStatusTestCase
         // It warns, it does not block: finalize goes through.
         $this->actingAs($this->c)->post("/payroll/{$this->nov->id}/finalize")->assertStatus(302);
         $this->assertSame('final', $this->nov->fresh()->status);
+    }
+
+    /** The person's row on the Missing Status screen. */
+    private function screenOf(\App\Models\Employee $employee): string
+    {
+        return route('employees.missing-status') . '#employee-' . $employee->id;
+    }
+
+    #[TestDox('S-019-7 the link leads to the Missing Status screen for no status now, to the employee page for a gap in the past, and to a page the user may open')]
+    public function test_s_019_7_where_the_link_leads(): void
+    {
+        $this->holiday(self::REGULAR, 'regular');
+        $now = $this->noStatus('970', 'Employee Nolan');
+        $gap = $this->statusEmployee('971', 'Employee Gemma', 'Training', false, '2026-01-05', '2026-11-17');
+        $this->withStatus($gap, 'Regular', true, '2026-11-23');
+        $left = $this->noStatus('972', 'Employee Lito');
+        (new PayrollService())->computePayroll($this->nov);
+        $left->update(['status' => 'inactive']); // left after the compute: the screen lists active people only
+
+        $onEmployeePage = fn (\App\Models\Employee $e) => 'href="' . route('employees.edit', $e) . '#employment-status"';
+        $block = (string) $this->block($this->page());
+        $this->assertStringContainsString('href="' . $this->screenOf($now) . '"', $block);
+        $this->assertStringNotContainsString($onEmployeePage($now), $block);
+        foreach ([$gap, $left] as $employee) {
+            $this->assertStringContainsString($onEmployeePage($employee), $block);
+            $this->assertStringNotContainsString($this->screenOf($employee), $block);
+        }
+
+        // The link finds the person's row on the screen.
+        $this->actingAs($this->c)->get(route('employees.missing-status'))->assertStatus(200)
+            ->assertSee('id="employee-' . $now->id . '"', false)
+            ->assertDontSee('id="employee-' . $gap->id . '"', false);
+
+        // Someone who sees payroll but may not open that screen keeps the employee page.
+        \Illuminate\Support\Facades\DB::table('feature_permissions')->where('role', 'hr_staff')
+            ->whereIn('feature_key', ['employment_status', 'basic_information'])->update(['can_edit' => false]);
+        \Illuminate\Support\Facades\DB::table('feature_permissions')->where('role', 'hr_staff')
+            ->where('feature_key', 'nav_payroll')->update(['can_view' => true, 'can_edit' => true]);
+        $this->actingAs($this->h)->get(route('employees.missing-status'))->assertStatus(403);
+        $block = (string) $this->block($this->actingAs($this->h)->get("/payroll/{$this->nov->id}")->assertStatus(200)->getContent());
+        $this->assertStringContainsString($onEmployeePage($now), $block);
+        $this->assertStringNotContainsString($this->screenOf($now), $block);
     }
 
     #[TestDox('S-019-7 one employee: "1 employee has ..."')]

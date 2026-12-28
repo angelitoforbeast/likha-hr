@@ -689,7 +689,8 @@ As HR, I want the draft run to tell me who has no status on a holiday, so that I
 
 | Case | Type | Given / When / Then | Test | Last run |
 |---|---|---|---|---|
-| S-019-7 | happy | A draft with two such employees: "2 employees have no employment status on a holiday in this period. Their holiday is not paid until the status is set.", each name linked to the Employment Status card of their profile with the dates; employees with a status and one whose holiday is before the start date are not listed; the finalize confirmation says it too; finalize still goes through | `NoStatusRunPageTest::test_s_019_7_lists_the_employees` | Passed · 2026-12-15 · auto |
+| S-019-7 | happy | A draft with two such employees: "2 employees have no employment status on a holiday in this period. Their holiday is not paid until the status is set.", each name linked to the page where it is fixed, with the dates; employees with a status and one whose holiday is before the start date are not listed; the finalize confirmation says it too; finalize still goes through | `NoStatusRunPageTest::test_s_019_7_lists_the_employees` | Passed · 2026-12-15 · auto |
+| S-019-7 | edge | The link: no status today -> their row on the Missing Status screen (022); a gap in the past, an inactive employee, or a user who may not open that screen -> the Employment Status card of the employee page | `NoStatusRunPageTest::test_s_019_7_where_the_link_leads` | Passed · 2026-12-29 · auto |
 | S-019-7 | happy | One employee: "1 employee has …" | `NoStatusRunPageTest::test_s_019_7_one_employee` | Passed · 2026-12-15 · auto |
 | S-019-7 | negative | Every holiday covered, or no holiday in the period: nothing is shown | `NoStatusRunPageTest::test_s_019_7_nothing_to_show` | Passed · 2026-12-15 · auto |
 | S-019.3 | negative | Given the existing suites, then they pass | full suite: see `docs/specs/019-evidence/full-suite-after.txt` | Passed · 2026-12-15 · auto |

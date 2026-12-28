@@ -116,3 +116,17 @@ Added slice 019 to `qa/stories.md`: S-019-1 to S-019-8 as in the spec, plus S-01
 - **Before anyone recomputes:** HR sets the missing statuses (the run page lists them), then run `php artisan payroll:compare <run>` on each draft and review it.
 - **Revert:** `git revert` of 55856c5 brings back "no status = eligible". Items saved after 019 keep their warnings until recomputed.
 - **Not verified:** MySQL, the real data, the real styles. Tests use SQLite.
+
+## Release on top of 021 and 022 (2026-12-29)
+
+Merged on b8b636b (live, 021 and 022). One change to 019 itself: the names in the run page's warning lead to the person's row on the Missing Status screen when they are active, have no status today and the user may open that screen; else to the Employment Status card of the employee page, as before (a gap in the past, an inactive employee).
+
+**The owner's order (2026-12-29): the statuses are fixed first.** Release only when both hold:
+
+1. The number of active employees without a status today is 0. Read-only, on the server:
+
+   ```
+   mysql hr_attendance -N -e "SET SESSION TRANSACTION READ ONLY; SET @d = DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR); SELECT @d, COUNT(*) FROM employees e WHERE e.status = 'active' AND NOT EXISTS (SELECT 1 FROM employee_status_history h WHERE h.employee_id = e.id AND h.effective_from <= @d AND (h.effective_until IS NULL OR h.effective_until >= @d))"
+   ```
+
+2. Nobody with an item in a current draft gets a lower pay from the rule. That count of 0 does not prove it: a status entered with a later first day leaves the earlier holidays uncovered.

@@ -24,7 +24,7 @@
     </div>
     <div class="small mt-1">
         @foreach($missingStatus as $missing)
-        <a href="{{ route('employees.edit', $missing['employee']) }}#employment-status">{{ $missing['employee']->display_name }}</a>
+        <a href="{{ $missing['fix'] }}">{{ $missing['employee']->display_name }}</a>
         ({{ collect($missing['dates'])->map(fn ($date) => \Carbon\Carbon::parse($date)->format('M d'))->implode(', ') }}){{ $loop->last ? '' : ',' }}
         @endforeach
     </div>

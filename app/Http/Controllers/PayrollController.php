@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
+use App\Services\MissingStatusService;
 use App\Services\PayrollMinutes;
 use App\Services\PayrollRunRefused;
 use App\Services\PayrollService;
@@ -540,9 +541,11 @@ class PayrollController extends Controller
 
     /**
      * Every employee of the run (whatever the list's filters) with a holiday of its period
-     * that no employment status covers, by name, each with those dates (spec 019).
+     * that no employment status covers, by name, each with those dates (spec 019) and the page
+     * where it is fixed: the Missing Status screen for someone without a status now, when this
+     * user may open it (spec 022), else the employee page, as for a gap in the past.
      *
-     * @return \Illuminate\Support\Collection<int, array{employee: Employee, dates: string[]}>
+     * @return \Illuminate\Support\Collection<int, array{employee: Employee, dates: string[], fix: string}>
      */
     private function missingStatusOf(PayrollRun $run): \Illuminate\Support\Collection
     {
@@ -551,9 +554,20 @@ class PayrollController extends Controller
             $employees, $run->cutoff_start->format('Y-m-d'), $run->cutoff_end->format('Y-m-d')
         );
 
+        $user = Auth::user();
+        $onScreen = MissingStatusService::maySetStatus($user) || MissingStatusService::maySetInactive($user)
+            ? Employee::missingStatus()->whereIn('id', array_keys($found))->pluck('id')->all()
+            : [];
+
         return $employees->filter(fn (Employee $employee) => isset($found[$employee->id]))
             ->sortBy(fn (Employee $employee) => mb_strtolower($employee->display_name))
-            ->map(fn (Employee $employee) => ['employee' => $employee, 'dates' => $found[$employee->id]])
+            ->map(fn (Employee $employee) => [
+                'employee' => $employee,
+                'dates'    => $found[$employee->id],
+                'fix'      => in_array($employee->id, $onScreen, true)
+                    ? route('employees.missing-status') . '#employee-' . $employee->id
+                    : route('employees.edit', $employee) . '#employment-status',
+            ])
             ->values();
     }
 

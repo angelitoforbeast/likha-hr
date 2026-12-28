@@ -109,6 +109,8 @@
         .ms-fixes, .ms-fix { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
         .ms-fix select, .ms-fix input:not([type=hidden]) { width: 100%; }
         .ms-or { padding: 0; text-align: center; }
+        /* The note about "Since" stays under its own button. */
+        .ms-lost ~ .ms-note, .ms-or, .ms-left { order: 1; }
         .ms-fix .btn, .ms-bar .btn { min-height: 44px; }
         .ms-bar .btn { width: 100%; }
     }
@@ -126,6 +128,23 @@ document.addEventListener('DOMContentLoaded', function () {
             box.placeholder = 'Choose a date';
         });
     }
+
+    // A status pays from its first day on: says when that leaves days the person came in unpaid.
+    const shown = day => new Date(day + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    document.querySelectorAll('.ms-row [name^="since["]').forEach(function (input) {
+        const row = input.closest('.ms-row');
+        const note = row.querySelector('.ms-lost');
+        const open = JSON.parse(row.dataset.openDays || '[]');
+        function tell() {
+            const lost = input.value ? open.filter(day => day < input.value) : [];
+            note.textContent = lost.length === 0 ? '' : lost.length === 1
+                ? 'Came in on 1 day before this date, ' + shown(lost[0]) + '. That day will not be paid.'
+                : 'Came in on ' + lost.length + ' days before this date, from ' + shown(lost[0]) + '. Those days will not be paid.';
+            note.classList.toggle('d-none', lost.length === 0);
+        }
+        input.addEventListener('change', tell);
+        tell();
+    });
 
     const bar = document.getElementById('tickedForm');
     const ticks = Array.from(document.querySelectorAll('.ms-tick'));

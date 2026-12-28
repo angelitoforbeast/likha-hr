@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceDay;
 use App\Models\Employee;
 use App\Models\EmployeeActiveStatus;
 use App\Models\EmployeeStatusHistory;
@@ -54,7 +55,7 @@ class MissingStatusService
     /**
      * The employees of the screen, by name, each with what a row shows:
      * first_seen and last_seen (dates of attendance, or null), long_away, pay_open,
-     * was_in_payroll and other_statuses ("Training ended Dec 3, 2026").
+     * was_in_payroll, other_statuses ("Training ended Dec 3, 2026") and open_days (unpaidDays).
      */
     public function employees(): Collection
     {
@@ -63,11 +64,15 @@ class MissingStatusService
         $today = now()->toDateString();
         $longAgo = now()->subDays(self::LONG_AWAY_DAYS)->toDateString();
 
-        return $this->withAttendance(Employee::missingStatus())
+        $people = $this->withAttendance(Employee::missingStatus())
             ->with(['department', 'statusHistory.employmentStatus'])
             ->withExists('payrollItems as was_in_payroll')
-            ->get()
-            ->each(function (Employee $e) use ($drafts, $paidUntil, $today, $longAgo) {
+            ->get();
+        $openDays = $this->unpaidDays($people);
+
+        return $people
+            ->each(function (Employee $e) use ($drafts, $paidUntil, $today, $longAgo, $openDays) {
+                $e->open_days = $openDays[$e->id] ?? [];
                 [$e->first_seen, $e->last_seen] = self::seen($e);
                 $e->long_away = ($e->last_seen ?? self::day($e->created_at) ?? '') <= $longAgo;
                 // Attendance in a draft, or after the last final payroll: payroll leaves out
@@ -80,6 +85,42 @@ class MissingStatusService
             })
             ->sortBy(fn (Employee $e) => mb_strtolower($e->display_name))
             ->values();
+    }
+
+    /**
+     * The days each employee came in that no employment status covers, in order, without the
+     * days of a final cutoff (spec 024): a new status that starts after them leaves them unpaid.
+     *
+     * @param Collection<int, Employee> $employees
+     * @return array<int, string[]> employee id => dates
+     */
+    public function unpaidDays(Collection $employees): array
+    {
+        $final = PayrollRun::where('status', 'final')->get(['cutoff_start', 'cutoff_end'])
+            ->map(fn ($run) => [self::day($run->cutoff_start), self::day($run->cutoff_end)]);
+        $history = $employees->mapWithKeys(fn (Employee $e) => [$e->id => $e->statusHistory
+            ->map(fn ($h) => [self::day($h->effective_from), self::day($h->effective_until) ?? '9999-12-31'])]);
+        $inside = fn (Collection $ranges, string $day) => $ranges->contains(fn ($range) => $day >= $range[0] && $day <= $range[1]);
+
+        return AttendanceDay::whereIn('employee_id', $employees->pluck('id'))
+            ->where(self::cameIn())
+            ->orderBy('work_date')
+            ->toBase()->get(['employee_id', 'work_date'])
+            ->map(fn ($row) => [$row->employee_id, self::day($row->work_date)])
+            ->reject(fn ($row) => $inside($final, $row[1]) || $inside($history[$row[0]], $row[1]))
+            ->groupBy(0)->map(fn ($rows) => $rows->pluck(1)->all())->all();
+    }
+
+    /** "Came in on 2 days before this date, from ...", or an empty text when no day is lost. */
+    public function lostBefore(Employee $employee, string $since): string
+    {
+        $days = array_filter($this->unpaidDays(collect([$employee->load('statusHistory')]))[$employee->id] ?? [], fn (string $day) => $day < $since);
+
+        return match (count($days)) {
+            0       => '',
+            1       => 'Came in on 1 day before this date, ' . self::shown(reset($days)) . '. That day will not be paid.',
+            default => 'Came in on ' . count($days) . ' days before this date, from ' . self::shown(reset($days)) . '. Those days will not be paid.',
+        };
     }
 
     protected function otherStatuses(Collection $history, string $today): array
@@ -96,8 +137,7 @@ class MissingStatusService
     /** First and last attendance: days with a time, and punches (an old import may have no days). */
     protected function withAttendance(Builder $query): Builder
     {
-        $came = fn ($q) => $q->where(fn ($w) => $w->whereNotNull('time_in')->orWhereNotNull('lunch_out')
-            ->orWhereNotNull('lunch_in')->orWhereNotNull('time_out'));
+        $came = fn ($q) => $q->where(self::cameIn());
 
         return $query
             ->withMin(['attendanceDays as first_day' => $came], 'work_date')
@@ -105,6 +145,12 @@ class MissingStatusService
             ->withMax(['attendanceDays as last_time_out' => $came], 'time_out')
             ->withMin('attendanceLogs as first_punch', 'punched_at')
             ->withMax('attendanceLogs as last_punch', 'punched_at');
+    }
+
+    /** A day with at least one time. */
+    protected static function cameIn(): \Closure
+    {
+        return fn ($q) => $q->whereNotNull('time_in')->orWhereNotNull('lunch_out')->orWhereNotNull('lunch_in')->orWhereNotNull('time_out');
     }
 
     /** @return array{0: ?string, 1: ?string} the first and last date the employee came in */

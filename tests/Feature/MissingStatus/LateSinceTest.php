@@ -50,7 +50,8 @@ class LateSinceTest extends MissingStatusTestCase
         $this->give($this->h, $ben, $this->regular, '2026-12-23');
         $this->assertStringContainsString('Came in on 1 day before this date, Dec 22, 2026. That day will not be paid.', $this->text($this->page($this->h)));
         $this->give($this->h, $cora, $this->regular, '2026-12-22');
-        $text = $this->text($this->page($this->h));
+        $this->assertSame(1, preg_match('/id="missingStatusSaved".*?<form/s', $this->page($this->h), $m));
+        $text = $this->text($m[0]);
         $this->assertStringContainsString('Employee Cora is Regular since Dec 22, 2026.', $text);
         $this->assertStringNotContainsString('not be paid.', $text);
     }

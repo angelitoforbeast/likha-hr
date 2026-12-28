@@ -14,7 +14,7 @@
     $error = $errors->first("row.{$e->id}");
     $shown = fn ($day) => \App\Services\MissingStatusService::shown($day);
 @endphp
-<li class="ms-row{{ $error ? ' ms-refused' : '' }}" id="employee-{{ $e->id }}" data-employee="{{ $e->id }}">
+<li class="ms-row{{ $error ? ' ms-refused' : '' }}" id="employee-{{ $e->id }}" data-employee="{{ $e->id }}" data-open-days="{{ json_encode($e->open_days) }}">
     <div class="ms-who">
         @if($maySetInactive)
         <input type="checkbox" class="form-check-input ms-tick" id="tick-{{ $e->id }}" value="{{ $e->id }}" {{ $ticked ? 'checked' : '' }}>
@@ -68,6 +68,9 @@
             </div>
             <button type="submit" class="btn {{ $e->long_away ? 'btn-danger' : 'btn-outline-danger' }}">Does not work here</button>
         </form>
+        @endif
+        @if($maySetStatus)
+        <div class="ms-note ms-lost text-danger fw-semibold d-none" role="status"></div>
         @endif
         @if($maySetInactive && $e->pay_open)
         <div class="ms-note small">The last days may not be paid yet. Payroll leaves out inactive people, so finish their pay first.</div>

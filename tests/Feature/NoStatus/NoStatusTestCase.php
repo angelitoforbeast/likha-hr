@@ -18,7 +18,7 @@ use Tests\Feature\Payslip\PayslipTestCase;
  */
 abstract class NoStatusTestCase extends PayslipTestCase
 {
-    protected const NO_STATUS = "No employment status on this date, so it is not paid. Set the employee's status.";
+    protected const NO_STATUS = 'Days without an employment status are not paid. Set the status.';
 
     protected const REGULAR = '2026-11-19';
     protected const SPECIAL = '2026-11-20';

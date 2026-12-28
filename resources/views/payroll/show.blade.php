@@ -15,22 +15,40 @@
     its dates are locked and they can no longer be approved.
 </div>
 @endif
-@if(($missingStatus ?? collect())->isNotEmpty())
-<div class="alert alert-warning py-2" id="missingStatusWarning">
-    <div>
-        <i class="bi bi-person-badge"></i>
-        <strong>{{ $missingStatus->count() }} {{ \Illuminate\Support\Str::plural('employee', $missingStatus->count()) }} {{ $missingStatus->count() === 1 ? 'has' : 'have' }} no employment status on a holiday in this period.</strong>
-        Their holiday is not paid until the status is set.
-    </div>
-    <div class="small mt-1">
-        @foreach($missingStatus as $missing)
-        <a href="{{ $missing['fix'] }}">{{ $missing['employee']->display_name }}</a>
-        ({{ collect($missing['dates'])->map(fn ($date) => \Carbon\Carbon::parse($date)->format('M d'))->implode(', ') }}){{ $loop->last ? '' : ',' }}
+@if(($question = session('recomputeQuestion')) && !$run->isFinal())
+<div class="alert alert-danger" id="recomputeQuestion" role="alert">
+    <strong>This payroll ended on {{ $run->cutoff_end->format('M j, Y') }}. A recompute lowers the pay of {{ count($question['people']) }} {{ count($question['people']) === 1 ? 'employee' : 'employees' }}, because some days have no employment status. Nothing is changed yet.</strong>
+    <ul class="list-unstyled mb-2 mt-2">
+        @foreach($question['people'] as $person)
+        <li>{{ $person['name'] }} ({{ $person['dates'] }}): {{ number_format($person['from'], 2) }} to {{ number_format($person['to'], 2) }}</li>
         @endforeach
-    </div>
+    </ul>
+    <form method="POST" action="{{ route('payroll.recompute', $run) }}" class="d-flex flex-wrap gap-2">
+        @csrf
+        <input type="hidden" name="confirmed" value="{{ $question['key'] }}">
+        <a href="{{ route('payroll.show', $run) }}" class="btn btn-secondary">Keep it as it is</a>
+        <button type="submit" class="btn btn-outline-danger">Recompute anyway</button>
+    </form>
 </div>
 @endif
-<div class="d-flex justify-content-between align-items-center mb-3">
+@if($withoutStatus && $withoutStatus['missing']->isNotEmpty())
+<div class="alert alert-danger py-2" id="missingStatusWarning">
+    <strong><i class="bi bi-person-exclamation"></i> {{ $withoutStatus['notice'] }}</strong>
+    <ul class="list-unstyled mb-1 mt-1">
+        @foreach($withoutStatus['missing'] as $person)
+        <li>{{ $person['name'] }} ({{ $person['dates'] }}) <a class="alert-link d-inline-block py-1" href="{{ $person['fix'] }}">Fix now</a></li>
+        @endforeach
+    </ul>
+    <div class="small">After the status is set, recompute this payroll. Attendance, overtime and adjustments are kept.</div>
+</div>
+@endif
+@if($withoutStatus && $withoutStatus['changed']->isNotEmpty())
+<div class="alert alert-warning py-2" id="statusChangedWarning">
+    <strong><i class="bi bi-arrow-clockwise"></i> {{ $withoutStatus['changedNotice'] }}</strong>
+    <div class="small mt-1">{{ $withoutStatus['changed']->implode(', ') }}</div>
+</div>
+@endif
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
         <span class="badge {{ $run->status === 'final' ? 'bg-success' : 'bg-secondary' }} fs-6">
             {{ strtoupper($run->status) }}
@@ -39,7 +57,7 @@
             {{ $run->cutoff_start->format('M d') }} — {{ $run->cutoff_end->format('M d, Y') }}
         </span>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         @if(!$run->isFinal() && auth()->user() && auth()->user()->role === 'ceo')
         <form method="POST" action="{{ route('payroll.recompute', $run) }}"
               onsubmit="return confirm('Recompute this payroll run?\n\n• Master adjustments (payroll_adjustments) will be re-applied to each item snapshot.\n• Attendance changes will be re-applied.\n• Item notes attached to adjustments will be preserved.\n\nContinue?')">
@@ -51,7 +69,7 @@
         @endif
         @if(!$run->isFinal())
         <form method="POST" action="{{ route('payroll.finalize', $run) }}"
-              onsubmit="return confirm('{{ ($pendingRequests ?? 0) > 0 ? ($pendingRequests . ' pending attendance ' . \Illuminate\Support\Str::plural('request', $pendingRequests) . ' in this period will not be in this payroll and cannot be approved after the dates are locked.\n\n') : '' }}{{ ($missingStatus ?? collect())->isNotEmpty() ? ($missingStatus->count() . ' ' . \Illuminate\Support\Str::plural('employee', $missingStatus->count()) . ($missingStatus->count() === 1 ? ' has' : ' have') . ' no employment status on a holiday in this period. Their holiday is not paid.\n\n') : '' }}Are you sure you want to finalize this payroll run? This action cannot be undone.')">
+              onsubmit="return confirm('{{ ($pendingRequests ?? 0) > 0 ? ($pendingRequests . ' pending attendance ' . \Illuminate\Support\Str::plural('request', $pendingRequests) . ' in this period will not be in this payroll and cannot be approved after the dates are locked.\n\n') : '' }}{{ collect([$withoutStatus['notice'] ?? '', $withoutStatus['changedNotice'] ?? ''])->filter()->map(fn ($text) => $text . '\n\n')->implode('') }}Are you sure you want to finalize this payroll run? This action cannot be undone.')">
             @csrf
             <button type="submit" class="btn btn-warning btn-sm">
                 <i class="bi bi-lock"></i> Finalize
@@ -69,6 +87,8 @@
         </a>
     </div>
 </div>
+
+<div class="alert alert-warning py-2 d-none" id="adjustmentsHeld" role="status"></div>
 
 {{-- Filters --}}
 <div class="card border-0 shadow-sm mb-3">
@@ -413,6 +433,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 cell.title = data.lines.map(l => l.name + ': ' + money(Math.round(parseFloat(l.amount) * 100))).join(' | ');
                 document.getElementById('final-' + itemId).textContent = data.final_pay;
                 currentButton.dataset.lines = JSON.stringify(data.lines);
+                const held = document.getElementById('adjustmentsHeld');
+                held.textContent = data.held || '';
+                held.classList.toggle('d-none', !data.held);
+                if (data.held) held.scrollIntoView({ block: 'center' });
                 return;
             }
             let shown = false;

@@ -155,9 +155,9 @@ class NoStatusRunPageTest extends NoStatusTestCase
         $html = $this->page();
         $this->assertNull($this->block($html));
         $text = $this->text($this->block($html, 'statusChangedWarning'));
-        $this->assertStringStartsWith('The employment status of 1 employee changed after this payroll was computed. Recompute it, or their pay stays as it is.', $text);
+        $this->assertStringStartsWith('The pay of 1 employee does not match their employment status yet. When the status is right, recompute this payroll.', $text);
         $this->assertStringContainsString('Employee Nolan', $text);
-        $this->assertStringContainsString('The employment status of 1 employee changed after this payroll was computed.', $this->question($html));
+        $this->assertStringContainsString('The pay of 1 employee does not match their employment status yet.', $this->question($html));
 
         $this->actingAs($this->c)->post("/payroll/{$this->nov->id}/recompute")->assertStatus(302);
         $this->assertNull($this->block($this->page(), 'statusChangedWarning'));

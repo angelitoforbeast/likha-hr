@@ -97,6 +97,7 @@ abstract class ApprovalsTestCase extends TestCase
         $this->e1 = $this->employee('901', 'Employee One', 'active');
         $this->e2 = $this->employee('902', 'Employee Two', 'active');
         $this->e3 = $this->employee('903', 'Employee Three', 'inactive');
+        $this->giveTrainingStatus($this->e1, $this->e2);
 
         $this->punchedDay($this->e1, self::DR, ['08:03:00', '12:00:00', '13:00:00', '17:00:00']);
         $this->lock(self::DL);
@@ -107,6 +108,17 @@ abstract class ApprovalsTestCase extends TestCase
             'created_by'   => $this->c->id,
             'status'       => 'draft',
         ]);
+    }
+
+    /** Since spec 024 payroll pays nobody without an employment status. Training is not holiday-eligible. */
+    protected function giveTrainingStatus(Employee ...$employees): void
+    {
+        foreach ($employees as $employee) {
+            DB::table('employee_status_history')->insert([
+                'employee_id' => $employee->id, 'employment_status_id' => DB::table('employment_statuses')->where('name', 'Training')->value('id'),
+                'effective_from' => '2026-01-01', 'created_at' => '2026-01-01 09:00:00', 'updated_at' => '2026-01-01 09:00:00',
+            ]);
+        }
     }
 
     protected function employee(string $zktecoId, string $name, string $status): Employee

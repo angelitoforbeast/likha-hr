@@ -20,3 +20,11 @@
  ✘ S-024.3.2 a status set after the compute: the page asks for a recompute, and after it shows nothing
  ✘ S-024.3.3 finalize repeats the count and goes through; a final run shows nothing and never changes
 Tests: 21, Assertions: 943, Errors: 3, Failures: 14.
+
+The old draft question (added later), before its code:
+ ✘ S-024.5.1 an old draft: the recompute changes nothing and shows who would lose pay, with the days and both amounts
+ ✘ S-024.5.2 confirmed: recomputed. A wrong confirmation, or one for another list, asks again
+ ✔ S-024.5.3 no question for a draft that ended one cutoff ago or less, when nobody loses pay, or when the days were not paid before
+ ✘ S-024.5.3 the first day it is asked is one whole cutoff after the end
+ ✘ S-024.5.4 a loss is shown also when other changes raise the net pay, and for an item without day rows
+Tests: 5, Assertions: 25, Failures: 4.

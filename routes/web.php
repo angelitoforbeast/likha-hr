@@ -20,6 +20,7 @@ use App\Http\Controllers\ManusEditLogController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AttendanceApprovalController;
 use App\Http\Controllers\RateApprovalController;
+use App\Http\Controllers\RequestPhotoController;
 
 /*
 |--------------------------------------------------------------------------
@@ -241,6 +242,9 @@ Route::middleware('auth')->group(function () {
 
     // A pending attendance request, for the person who asked (checked inside the controller)
     Route::post('/attendance-requests/{changeRequest}/change', [AttendanceApprovalController::class, 'change'])->whereNumber('changeRequest')->name('attendance-requests.change');
+    Route::post('/attendance-requests/{changeRequest}/photos', [RequestPhotoController::class, 'store'])->whereNumber('changeRequest')->name('attendance-requests.photos.store');
+    // One photo of an overtime request (CEO, or a user of the Attendance Calendar; checked inside the controller)
+    Route::get('/attendance-requests/{changeRequest}/photos/{photo}', [RequestPhotoController::class, 'show'])->whereNumber('changeRequest')->where('photo', '[A-Za-z0-9]{40}')->name('attendance-requests.photos.show');
     Route::post('/attendance-requests/{changeRequest}/withdraw', [AttendanceApprovalController::class, 'withdraw'])->whereNumber('changeRequest')->name('attendance-requests.withdraw');
 
     // User Management

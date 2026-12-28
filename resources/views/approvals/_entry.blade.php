@@ -25,6 +25,12 @@
                         @endif
                     </div>
                     <div class="d-flex flex-wrap gap-1">
+                        @if($otRow = $entry['rows']->first(fn ($r) => $r->isOvertime()))
+                            @php $photoCount = count($otRow->photoNames()); @endphp
+                            <span class="badge bg-light text-dark border approval-flag" data-ot-photos="{{ $photoCount }}">
+                                <i class="bi bi-image"></i> {{ $photoCount ? $photoCount . ' ' . Str::plural('photo', $photoCount) : 'No photo' }}
+                            </span>
+                        @endif
                         @if($entry['locked'])
                             <span class="badge bg-danger approval-flag"><i class="bi bi-lock"></i> Date locked</span>
                         @endif
@@ -69,6 +75,12 @@
                             @endif
                         </div>
                         <div class="small">Reason: {{ $row->reason }}</div>
+                        @if($row->isOvertime())
+                            @include('partials.photo-strip', ['photos' => $row->photoUrls()])
+                        @endif
+                        @if($row->isDirectSave())
+                        <div class="small text-muted">Saved directly by the CEO on {{ $row->created_at->format('M d, Y g:i A') }}</div>
+                        @else
                         <div class="small text-muted">Asked by {{ $row->requesterName() }} on {{ $row->created_at->format('M d, Y g:i A') }}@if($row->changed_at), changed {{ $row->changed_at->format('M d, Y g:i A') }}@endif</div>
                         @unless($isPending)
                             <div class="small text-muted">
@@ -83,6 +95,7 @@
                                 @endif
                             </div>
                         @endunless
+                        @endif
                     </div>
                 @endforeach
 

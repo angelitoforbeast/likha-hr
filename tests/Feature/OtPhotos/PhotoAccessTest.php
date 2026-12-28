@@ -37,8 +37,10 @@ class PhotoAccessTest extends OtPhotoTestCase
         $url = $this->photoUrl($this->otRequest());
 
         DB::table('feature_permissions')->where('feature_key', 'nav_attendance_calendar')->where('role', 'admin')->update(['can_view' => false]);
-        $other = User::factory()->create(['role' => 'employee', 'name' => 'Someone Else']);
-        foreach ([$this->m, $other] as $user) {
+        // Nor a CEO who is not one any more: the role is read now, not when the page was opened.
+        $formerCeo = User::factory()->create(['role' => 'ceo', 'name' => 'Former Ceo']);
+        DB::table('users')->where('id', $formerCeo->id)->update(['role' => 'admin']);
+        foreach ([$this->m, $formerCeo->fresh()] as $user) {
             $this->actingAs($user)->get($url)->assertStatus(403);
             $this->actingAs($user)->get('/attendance-requests/999999/photos/' . str_repeat('a', 40))->assertStatus(403);
         }

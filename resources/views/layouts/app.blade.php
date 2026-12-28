@@ -32,6 +32,15 @@
         .main-content { margin-left: 250px; padding: 1.5rem; }
         .sidebar-brand { padding: 1rem 1.25rem; font-size: 1.1rem; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,.1); }
         .top-bar { background: #fff; border-bottom: 1px solid #dee2e6; padding: .75rem 1.5rem; margin: -1.5rem -1.5rem 1.5rem; }
+        .nav-toggle { display: none; }
+        /* A phone: the menu slides in over the page, so the page has the whole width. */
+        @media screen and (max-width: 767.98px) {
+            .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; z-index: 1040; }
+            .nav-open .sidebar { transform: none; visibility: visible; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .5); }
+            .nav-toggle { display: inline-block; }
+            .main-content { margin-left: 0; padding: 1rem; }
+            .top-bar { margin: -1rem -1rem 1rem; padding: .5rem 1rem; flex-wrap: wrap; gap: .5rem; }
+        }
         @media print {
             .sidebar, .top-bar, .no-print { display: none !important; }
             .main-content { margin-left: 0 !important; padding: 0 !important; }
@@ -170,7 +179,10 @@
     {{-- Main Content --}}
     <div class="main-content">
         <div class="top-bar d-flex justify-content-between align-items-center d-print-none">
-            <h5 class="mb-0">@yield('page-title', 'Dashboard')</h5>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="nav-toggle btn btn-sm btn-outline-secondary" id="navToggle" aria-expanded="false"><i class="bi bi-list"></i> Menu</button>
+                <h5 class="mb-0">@yield('page-title', 'Dashboard')</h5>
+            </div>
             <div class="d-flex align-items-center gap-3">
                 <span class="text-muted small">
                     {{ Auth::user()->name ?? '' }}
@@ -224,6 +236,14 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+        // The menu of a phone: the button opens it, a tap beside it closes it.
+        document.addEventListener('click', function (event) {
+            const open = !!event.target.closest('#navToggle') || (document.body.classList.contains('nav-open') && !!event.target.closest('.sidebar'));
+            document.body.classList.toggle('nav-open', open);
+            document.getElementById('navToggle').setAttribute('aria-expanded', String(open));
+        });
+    </script>
     @stack('scripts')
 </body>
 </html>

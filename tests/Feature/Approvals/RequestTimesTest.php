@@ -441,7 +441,7 @@ class RequestTimesTest extends ApprovalsTestCase
         }
 
         // The race: the check before the insert sees nothing, the insert meets the index.
-        $this->app->bind(AttendanceChangeRequestService::class, fn ($app) => new class($app->make(\App\Services\AttendanceChangeService::class)) extends AttendanceChangeRequestService {
+        $this->app->bind(AttendanceChangeRequestService::class, fn ($app) => new class($app->make(\App\Services\AttendanceChangeService::class), app(\App\Services\RequestPhotos::class)) extends AttendanceChangeRequestService {
             public bool $blind = true;
 
             protected function pendingRow(int $employeeId, string $date, string $field): ?\App\Models\AttendanceChangeRequest

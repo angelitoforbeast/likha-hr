@@ -16,6 +16,7 @@ use App\Services\AttendanceChangeRefused;
 use App\Services\AttendanceChangeRequestService;
 use App\Services\AttendanceChangeService;
 use App\Services\AttendanceComputeService;
+use App\Services\RequestPhotos;
 use App\Services\ScheduleResolver;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -191,10 +192,13 @@ class AttendanceCalendarController extends Controller
         $askedAndApproved = function (string $type, int $id) use ($requestByOfficialRow) {
             $r = $requestByOfficialRow->get($type . ':' . $id);
 
+            // Not asked by anyone when the CEO saved it directly: that row only holds the photos.
+            $asked = $r && !$r->isDirectSave();
+
             return [
-                'requested_by' => $r ? $r->requesterName() : null,
-                'approved_by'  => $r ? ($r->decider->name ?? 'Unknown') : null,
-            ];
+                'requested_by' => $asked ? $r->requesterName() : null,
+                'approved_by'  => $asked ? ($r->decider->name ?? 'Unknown') : null,
+            ] + ($r && $r->photoNames() ? ['photos' => $r->photoUrls()] : []);
         };
         $viewerId = Auth::id();
 
@@ -590,7 +594,8 @@ class AttendanceCalendarController extends Controller
             // Explicit list of fields the client wants to clear (empty payload alone is ambiguous)
             'clear_fields'=> 'nullable|array',
             'clear_fields.*' => 'in:time_in,lunch_out,lunch_in,time_out',
-        ]);
+            // Proof of the overtime (spec 020). Required by the request store when overtime is added.
+        ] + RequestPhotos::rules(), RequestPhotos::messages());
         $dateStr = Carbon::parse($validated['date'])->toDateString();
         $this->assertDateNotLocked($dateStr);
 
@@ -627,9 +632,9 @@ class AttendanceCalendarController extends Controller
 
         // Approved OT needs a day row to sit on: one that exists, or one these times will create.
         $otChange = null; // ['minutes' => ?int] when it changes
+        $clearOt = (bool) ($validated['clear_approved_ot'] ?? false);
+        $incomingOtHours = $validated['approved_ot_hours'] ?? null;
         if ($day || !empty($timeChanges)) {
-            $clearOt = (bool) ($validated['clear_approved_ot'] ?? false);
-            $incomingOtHours = $validated['approved_ot_hours'] ?? null;
             if ($clearOt || ($incomingOtHours !== null && $incomingOtHours !== '')) {
                 $newApprovedMinutes = $clearOt ? null : AttendanceChangeService::overtimeMinutes($incomingOtHours);
                 if ($newApprovedMinutes !== $day?->approved_overtime_minutes) {
@@ -641,6 +646,16 @@ class AttendanceCalendarController extends Controller
         $changedFields  = array_keys($timeChanges);
         $shiftIdChanged = $newShiftId !== null;
         $otChanged      = $otChange !== null;
+        $photos         = array_values($request->file('photos', []));
+
+        if ($photos && !$otChanged) {
+            // Never dropped in silence: the person believes the proof was sent.
+            return response()->json(['success' => false, 'message' => match (true) {
+                !$day && empty($timeChanges) => 'There is no attendance on this date yet. Enter the times first, then the overtime. Nothing was saved.',
+                $clearOt || ($incomingOtHours !== null && $incomingOtHours !== '') => 'The overtime is already that value, so nothing was saved.',
+                default => 'Photos go with an overtime change. Nothing was saved.',
+            }], 422);
+        }
 
         if (!empty($changedFields) || $shiftIdChanged || $otChanged) {
             if (AttendanceChangeRequestService::mustRequest($user)) {
@@ -650,13 +665,13 @@ class AttendanceCalendarController extends Controller
                     $fields[AttendanceChangeRequest::FIELD_OVERTIME] = $otChange['minutes'] === null ? null : (string) $otChange['minutes'];
                 }
                 try {
-                    return $this->pendingResponse($this->requests->submit($employee, $dateStr, $fields, $reason, $user, 'save_all'));
+                    return $this->pendingResponse($this->requests->submit($employee, $dateStr, $fields, $reason, $user, 'save_all', null, $photos));
                 } catch (AttendanceChangeRefused $e) {
                     return $this->refusedResponse($e);
                 }
             }
 
-            DB::transaction(function () use ($employee, $dateStr, $newShiftId, $timeChanges, $otChange, $reason, $user) {
+            $save = fn (array $photoNames) => DB::transaction(function () use ($employee, $dateStr, $newShiftId, $timeChanges, $otChange, $reason, $user, $photoNames) {
                 if ($newShiftId !== null) {
                     $this->changes->assignShiftForDate(
                         $employee, $dateStr, $newShiftId,
@@ -673,9 +688,21 @@ class AttendanceCalendarController extends Controller
                     );
                 }
                 if ($otChange !== null) {
-                    $this->changes->setApprovedOvertime($employee, $dateStr, $otChange['minutes'], $reason, $user);
+                    $saved = $this->changes->setApprovedOvertime($employee, $dateStr, $otChange['minutes'], $reason, $user);
+                    if ($photoNames && $saved) {
+                        $this->requests->keepDirectPhotos($employee, $dateStr, $saved, $photoNames, $user);
+                    }
                 }
             });
+            try {
+                app(RequestPhotos::class)->with($photos, function (array $photoNames) use ($save) {
+                    $save($photoNames);
+
+                    return [null, true];
+                });
+            } catch (AttendanceChangeRefused $e) {
+                return $this->refusedResponse($e);
+            }
             $day = $this->changes->findDay($employee->id, $dateStr);
         }
 

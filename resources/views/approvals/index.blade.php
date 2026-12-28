@@ -180,6 +180,7 @@
     @endforeach
     </div>
     <div id="approvalListEnd"></div>
+    @include('partials.photo-viewer')
 
     @if($isPending)
         @if($pager['pages'] > 1)
@@ -378,7 +379,16 @@
                 }
             }
 
-            if (question) ask(form, action, question, yesText); else send(form, action);
+            // The proof of the ticked overtime requests, said before many are approved at once.
+            let proof = '';
+            if (form.dataset.kind === 'several' && !needsReason) {
+                const counts = Array.from(document.querySelectorAll('.entry-select:checked'))
+                    .map(box => (box.closest('.approval-entry') || box).querySelector('[data-ot-photos]'))
+                    .filter(Boolean).map(badge => Number(badge.dataset.otPhotos));
+                const without = counts.filter(n => n === 0).length;
+                if (counts.length) proof = ' Overtime requests: ' + (counts.length - without) + ' with photos, ' + without + ' without.';
+            }
+            if (question) ask(form, action, question + proof, yesText); else send(form, action);
         });
     });
 })();

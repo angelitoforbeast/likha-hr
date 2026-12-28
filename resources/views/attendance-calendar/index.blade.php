@@ -53,6 +53,14 @@
     #dPendingPanel { overflow-wrap: anywhere; }
     #dPendingPanel .req-entry { border-bottom: 1px solid #f0e2b6; padding: 4px 0; }
     #dPendingPanel .req-entry:last-child { border-bottom: none; }
+    /* Photos picked for an overtime request, not sent yet */
+    .photo-picked { width: 72px; }
+    .photo-remove { width: 100%; min-height: 28px; padding: 0; border: 0; background: none; color: #b02a37; font-size: .72rem; white-space: nowrap; }
+    .photo-camera-btn { display: none; }
+    @media (pointer: coarse) {
+        .photo-camera-btn { display: inline-block; }
+        .photo-paste-hint { display: none; }
+    }
     .cal-cell-locked::before { content: '\F47C'; font-family: 'bootstrap-icons'; position: absolute; top: 1px; right: 2px; color: #842029; opacity: .6; font-size: .55rem; }
 </style>
 
@@ -419,6 +427,14 @@
                     <div id="dPendingPanel" class="alert alert-warning py-2 mb-2" style="display:none">
                         <div class="fw-semibold small mb-1"><i class="bi bi-hourglass-split"></i> <span id="dPendingTitle">Pending approval</span></div>
                         <div id="dPendingList" class="small"></div>
+                        {{-- More proof for a waiting overtime request of one's own --}}
+                        <div id="dMorePhotos" class="border-top pt-2 mt-2" style="display:none">
+                            <div class="small fw-semibold mb-1">Add more photos to your overtime request</div>
+                            @include('attendance-calendar._photo-tray', ['tray' => 'more'])
+                            <button type="button" class="btn btn-sm btn-success mt-1" id="dSendMorePhotosBtn" onclick="sendMorePhotos()" style="display:none">
+                                <i class="bi bi-send"></i> Send photos
+                            </button>
+                        </div>
                         <div id="dPendingMsg" class="small mt-1" style="display:none"></div>
                     </div>
                     {{-- Lock banner (visible when the date is locked; hides all edit intent) --}}
@@ -559,6 +575,11 @@
                         <input type="text" class="form-control form-control-sm mb-2" id="dOtReason"
                                placeholder="Reason (required, min 3 chars)"
                                minlength="3" maxlength="500">
+                        <div class="small mb-1">
+                            Photos as proof: a screenshot of the chat, or a picture.
+                            <span class="text-muted">Sent photos can't be removed.</span>
+                        </div>
+                        <div class="mb-2">@include('attendance-calendar._photo-tray', ['tray' => 'ot'])</div>
                         <button type="button" class="btn btn-success btn-sm w-100" id="dSaveOtBtn" onclick="saveApprovedOt()">
                             <i class="bi bi-save"></i> Save OT Only
                         </button>
@@ -840,6 +861,8 @@
         </div>
     </div>
 </div>
+@include('partials.photo-viewer')
+@include('attendance-calendar._photo-tray-script')
 @endsection
 
 @push('scripts')
@@ -1185,33 +1208,29 @@
         const el = document.getElementById('dOtMsg');
         if (!el) return;
         el.textContent = text;
-        el.className = 'small mt-1 ' + (isSuccess ? 'text-success' : 'text-danger');
+        el.className = 'small mt-1 ' + (isSuccess === null ? 'text-muted' : isSuccess ? 'text-success' : 'text-danger');
         el.style.display = '';
         if (isSuccess) setTimeout(() => { el.style.display = 'none'; }, 2000);
     }
 
     // Internal: POST just the OT portion to the same save-all endpoint (server processes OT
     // independently of the time fields since it's a separate section).
-    function sendOtSaveRequest(extras) {
+    async function sendOtSaveRequest(extras) {
         const btn = document.getElementById('dSaveOtBtn');
         if (btn) btn.disabled = true;
+        const td = currentTd;
         const payload = Object.assign({
-            employee_id: currentTd.dataset.employeeId,
-            date:        currentTd.dataset.date,
+            employee_id: td.dataset.employeeId,
+            date:        td.dataset.date,
         }, extras);
-        fetch('{{ url("/attendance-calendar/save-all") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                'Accept': 'application/json',
-            },
-            body: JSON.stringify(payload),
-        })
-        .then(r => r.json())
+        const photos = await photoTrays.ot.blobs();
+        if (td !== currentTd) return; // another day was opened while the photos were made smaller
+        if (photos.length) otShowMessage('Sending the photos…', null);
+        sendWithPhotos('{{ url("/attendance-calendar/save-all") }}', payload, photos)
         .then(data => {
             if (btn) btn.disabled = false;
             if (!data.success) { otShowMessage(data.message || 'Error.', false); return; }
+            photoTrays.ot.clear();
             if (data.pending) {
                 // Stored as a request: the overtime on screen stays the official one.
                 document.getElementById('dOtReason').value = '';
@@ -1240,6 +1259,11 @@
         })
         .catch(() => { if (btn) btn.disabled = false; otShowMessage('Network error.', false); });
     }
+
+    // "Send photos" shows once there is something to send.
+    photoTrays.more.box.addEventListener('photos', function (event) {
+        document.getElementById('dSendMorePhotosBtn').style.display = event.detail ? '' : 'none';
+    });
 
     // Reload the calendar once, when the detail modal is closed, if any edits happened while open.
     document.getElementById('detailModal').addEventListener('hidden.bs.modal', function () {
@@ -1508,6 +1532,16 @@
         };
     }
 
+    // The photos of an overtime request as thumbnails, as partials/photo-strip has them on the
+    // other pages. A tap opens them large.
+    function photoStrip(urls) {
+        if (!urls) return '';
+        if (!urls.length) return '<div class="photo-strip"><span class="photo-none"><i class="bi bi-image"></i> No photo</span></div>';
+        return '<div class="photo-strip">' + urls.map((url, n) =>
+            '<button type="button" class="photo-thumb" data-photo="' + escHtml(url) + '" aria-label="Open photo ' + (n + 1) + ' of ' + urls.length + '">'
+            + '<img src="' + escHtml(url) + '" alt="Photo ' + (n + 1) + '" loading="lazy"></button>').join('') + '</div>';
+    }
+
     // What the modal's panel shows. confirmingId is the request whose "Withdraw" was pressed:
     // it gets "Yes, withdraw" and "Cancel" in place of its buttons.
     function requestsPanel(items, locked, confirmingId) {
@@ -1517,7 +1551,7 @@
             if (r.status === 'rejected') {
                 html += '<div class="req-entry"><strong>' + escHtml(r.label) + '</strong>: asked ' + escHtml(r.requested)
                     + '<br><span class="text-danger fw-semibold">' + escHtml('Rejected: ' + r.reason) + '</span>'
-                    + '<br><small class="text-muted">asked by ' + escHtml(r.requester) + ', rejected by ' + escHtml(r.by) + '</small></div>';
+                    + '<br><small class="text-muted">asked by ' + escHtml(r.requester) + ', rejected by ' + escHtml(r.by) + '</small>' + photoStrip(r.photos) + '</div>';
                 return;
             }
             anyPending = true;
@@ -1525,7 +1559,7 @@
             html += '<div class="req-entry" data-request-id="' + id + '"><strong>' + escHtml(r.label) + '</strong>: asked <strong>' + escHtml(r.requested) + '</strong>'
                 + ' <span class="text-muted">(official: ' + escHtml(r.official) + ')</span>'
                 + '<br><span class="fst-italic">"' + escHtml(r.reason) + '"</span>'
-                + '<br><small class="text-muted">asked by ' + escHtml(r.requester) + ' on ' + escHtml(r.asked_at) + '</small>';
+                + '<br><small class="text-muted">asked by ' + escHtml(r.requester) + ' on ' + escHtml(r.asked_at) + '</small>' + photoStrip(r.photos);
             if (r.mine && confirmingId === id) {
                 html += '<div class="mt-1 req-confirm"><span class="me-2 fw-semibold">Withdraw this request?</span>'
                     + '<button type="button" class="btn btn-sm btn-danger py-0 me-1" onclick="withdrawRequest(' + id + ')">Yes, withdraw</button>'
@@ -1562,6 +1596,8 @@
         if (!panel || !list) return;
 
         const items = cellRequests(td);
+        const more = document.getElementById('dMorePhotos');
+        if (more) more.style.display = items.some(r => r.can_add_photos) && td.dataset.locked !== '1' ? '' : 'none';
         if (!items.length) { panel.style.display = 'none'; list.innerHTML = ''; return; }
 
         const view = requestsPanel(items, td.dataset.locked === '1', withdrawConfirmId);
@@ -1663,6 +1699,28 @@
             .catch(() => { if (td) renderRequests(td); requestMessage('Network error.', false); });
     }
 
+    // Add the photos picked in the panel to one's own waiting overtime request.
+    async function sendMorePhotos() {
+        const td = currentTd;
+        const request = td ? cellRequests(td).find(r => r.can_add_photos) : null;
+        if (!request) return;
+        const btn = document.getElementById('dSendMorePhotosBtn');
+        btn.disabled = true;
+        const photos = await photoTrays.more.blobs();
+        if (td !== currentTd) return;
+        sendWithPhotos('{{ url("/attendance-requests") }}/' + request.id + '/photos', {}, photos)
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    modalHasChanges = true;
+                    photoTrays.more.clear();
+                    if (data.day_requests) applyDayRequests(td, data.day_requests);
+                }
+                requestMessage(data.message || 'Error.', !!data.success);
+            })
+            .catch(() => { btn.disabled = false; requestMessage('Network error.', false); });
+    }
+
     // Correct a pending time request of one's own with the time and the reason typed in the
     // form of this modal: the same form as for a new entry, nothing else to learn.
     function changeRequest(id, field) {
@@ -1701,6 +1759,8 @@
         applyLockStateToDetailModal(td.dataset.locked === '1', td);
         withdrawConfirmId = null;
         requestMessage('', true);
+        resetPhotoTrays();
+        document.getElementById('dSendMorePhotosBtn').disabled = false;
         renderRequests(td);
 
         // Clear any lingering day-off status messages + reason from a previous modal open
@@ -1866,6 +1926,7 @@
                             : 'by ' + escHtml(ov.updater))
                         + ' on ' + escHtml(ov.date) + '</small>'
                         + (ov.reason ? '<br><small class="fst-italic text-muted">"' + escHtml(ov.reason) + '"</small>' : '')
+                        + photoStrip(ov.photos)
                         + '</div>';
                 });
                 overrideListDiv.innerHTML = html;

@@ -144,6 +144,43 @@ class AttendanceChangeRequest extends Model
         return substr((string) $this->work_date, 0, 10);
     }
 
+    /** Origin of a row that is no request: the photos the CEO added to an overtime saved directly. */
+    public const ORIGIN_DIRECT = 'direct';
+
+    public function isOvertime(): bool
+    {
+        return $this->field === self::FIELD_OVERTIME;
+    }
+
+    /** The CEO saved this directly; the row only holds the photos that came with it. */
+    public function isDirectSave(): bool
+    {
+        return $this->origin === self::ORIGIN_DIRECT;
+    }
+
+    /** @return string[] the names of the photos sent as proof of the overtime, oldest first */
+    public function photoNames(): array
+    {
+        return $this->isOvertime() ? array_column($this->details['photos'] ?? [], 'name') : [];
+    }
+
+    /** @return string[] the addresses of those photos */
+    public function photoUrls(): array
+    {
+        return array_map(fn ($name) => url("/attendance-requests/{$this->id}/photos/{$name}"), $this->photoNames());
+    }
+
+    /** `details` with these photos added after the ones it holds. */
+    public static function detailsWithPhotos(?array $details, array $names, User $by): array
+    {
+        $details['photos'] = array_merge($details['photos'] ?? [], array_map(
+            fn ($name) => ['name' => $name, 'at' => now()->toDateTimeString(), 'by' => $by->id],
+            $names
+        ));
+
+        return $details;
+    }
+
     /** The kind of change, for the list and its filter. */
     public function kind(): string
     {
@@ -240,6 +277,10 @@ class AttendanceChangeRequest extends Model
             'requester' => $this->requesterName(),
             'mine'      => (int) $this->requested_by === (int) $viewerId,
         ];
+        if ($this->isOvertime()) {
+            $item['photos'] = $this->photoUrls();
+            $item['can_add_photos'] = $this->isPending() && $item['mine'];
+        }
 
         if ($this->isPending()) {
             return $item + [

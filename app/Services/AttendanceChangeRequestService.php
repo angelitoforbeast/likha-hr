@@ -18,9 +18,12 @@ use Illuminate\Support\Facades\DB;
  */
 class AttendanceChangeRequestService
 {
-    public function __construct(protected AttendanceChangeService $changes)
+    public function __construct(protected AttendanceChangeService $changes, protected RequestPhotos $photos)
     {
     }
+
+    /** What is said when overtime is asked for without proof. */
+    public const NEEDS_PHOTO = 'Add at least one photo as proof of the overtime.';
 
     /** True when this user's changes wait for approval. The role is read from the user at every call. */
     public static function mustRequest(?User $user): bool
@@ -94,24 +97,43 @@ class AttendanceChangeRequestService
      * Store one save as requests, one per field. All or nothing: a field that
      * another person already asked for refuses the whole save.
      *
+     * Overtime that adds minutes needs a photo: one sent now or one the waiting request already
+     * has (see assertProof). The photos are stored with the request or not at all.
+     *
      * @param array<string, ?string> $fields field => requested value
+     * @param \Illuminate\Http\UploadedFile[] $photos proof of the overtime; only with the overtime field
      * @return array{rows: AttendanceChangeRequest[], already: bool} already = every field was
      *         pending with the same value, so nothing changed
      */
-    public function submit(Employee $employee, string $date, array $fields, string $reason, User $actor, string $origin, ?string $batchId = null): array
+    public function submit(Employee $employee, string $date, array $fields, string $reason, User $actor, string $origin, ?string $batchId = null, array $photos = []): array
     {
-        return $this->changes->withLockRetry(function () use ($employee, $date, $fields, $reason, $actor, $origin, $batchId) {
+        return $this->photos->with($photos, function (array $names) use ($employee, $date, $fields, $reason, $actor, $origin, $batchId) {
+            $result = $this->submitRows($employee, $date, $fields, $reason, $actor, $origin, $batchId, $names);
+
+            return [$result, $result['photos_kept']];
+        });
+    }
+
+    /** @param string[] $photoNames photos already on the disk, for the overtime field */
+    protected function submitRows(Employee $employee, string $date, array $fields, string $reason, User $actor, string $origin, ?string $batchId, array $photoNames): array
+    {
+        return $this->changes->withLockRetry(function () use ($employee, $date, $fields, $reason, $actor, $origin, $batchId, $photoNames) {
             // Same lock as an approval and an official write take, so a request is
             // never added to a day in the middle of that day being approved.
             $this->changes->lockEmployee($employee);
 
             $rows = [];
             $changed = false;
+            $photosKept = false;
             $state = $this->dayState($employee, $date);
 
             foreach ($fields as $field => $newValue) {
                 $existing = $this->pendingRow($employee->id, $date, $field);
                 $wasFound = $existing !== null;
+                $names = $field === AttendanceChangeRequest::FIELD_OVERTIME ? $photoNames : [];
+                if ($field === AttendanceChangeRequest::FIELD_OVERTIME && (!$existing || (int) $existing->requested_by === (int) $actor->id)) {
+                    $this->assertProof($employee, $date, $newValue, $existing, count($names));
+                }
 
                 if (!$existing) {
                     try {
@@ -123,6 +145,7 @@ class AttendanceChangeRequestService
                             'new_value'      => $newValue,
                             'old_value'      => $this->officialValue($employee, $date, $field),
                             'day_state'      => $state,
+                            'details'        => $names ? AttendanceChangeRequest::detailsWithPhotos(null, $names, $actor) : null,
                             'reason'         => $reason,
                             'origin'         => $origin,
                             'batch_id'       => $batchId,
@@ -133,6 +156,7 @@ class AttendanceChangeRequestService
                         ]));
                         $this->supersedeRejected($employee->id, $date, $field, end($rows)->id);
                         $changed = true;
+                        $photosKept = $photosKept || $names;
                         continue;
                     } catch (QueryException $e) {
                         // After a deadlock the whole transaction is gone: nothing may go on in it.
@@ -158,14 +182,19 @@ class AttendanceChangeRequestService
                 }
 
                 // The same person asking again: the one request is updated, never duplicated.
-                if ($wasFound && ($existing->new_value !== $newValue || $existing->reason !== $reason)) {
+                if ($wasFound && ($existing->new_value !== $newValue || $existing->reason !== $reason || $names)) {
+                    // The photos already sent stay: they are proof, whatever the value becomes.
+                    if ($names) {
+                        $existing->details = AttendanceChangeRequest::detailsWithPhotos($existing->details, $names, $actor);
+                        $photosKept = true;
+                    }
                     $this->updateRow($existing, $employee, $newValue, $reason);
                     $changed = true;
                 }
                 $rows[] = $existing;
             }
 
-            return ['rows' => $rows, 'already' => !$changed];
+            return ['rows' => $rows, 'already' => !$changed, 'photos_kept' => $photosKept];
         });
     }
 
@@ -288,11 +317,100 @@ class AttendanceChangeRequestService
                 && !in_array($row->field, [AttendanceChangeRequest::FIELD_SIL, AttendanceChangeRequest::FIELD_REST_DAY], true)) {
                 throw new AttendanceChangeRefused('No changes: the value asked for is the official value. The request was kept as it was.', 422);
             }
+            if ($row->isOvertime()) {
+                $this->assertProof($employee, $row->dateString(), $newValue, $row, 0);
+            }
 
             $this->updateRow($row, $employee, $newValue, $reason);
 
             return $row;
         });
+    }
+
+    /**
+     * Overtime above what is approved now ("automatic" pays nothing, so it counts as 0) needs at
+     * least one photo, sent now or already on the waiting request. Lowering it, 0 and "back to
+     * automatic" need none. Read under the employee lock, so "approved now" cannot move.
+     */
+    protected function assertProof(Employee $employee, string $date, ?string $newValue, ?AttendanceChangeRequest $waiting, int $adding): void
+    {
+        $sent = $waiting ? count($waiting->photoNames()) : 0;
+        if ((int) $newValue > (int) $this->officialValue($employee, $date, AttendanceChangeRequest::FIELD_OVERTIME) && $sent + $adding === 0) {
+            throw new AttendanceChangeRefused(self::NEEDS_PHOTO, 422, ['needs_photo' => true]);
+        }
+        $this->assertRoom($sent, $adding);
+    }
+
+    protected function assertRoom(int $sent, int $adding): void
+    {
+        if ($sent + $adding > RequestPhotos::MAX) {
+            throw new AttendanceChangeRefused('A request can have up to ' . RequestPhotos::MAX . " photos. This one already has {$sent}.", 422);
+        }
+    }
+
+    /**
+     * The requester adds photos to a waiting overtime request. Its version goes up, so an approver
+     * who opened the page before must look at it again. Photos are never removed.
+     *
+     * @param \Illuminate\Http\UploadedFile[] $photos
+     */
+    public function addPhotos(AttendanceChangeRequest $request, array $photos, User $actor): AttendanceChangeRequest
+    {
+        $check = function (AttendanceChangeRequest $row) use ($photos, $actor) {
+            $this->assertOwnPending($row, $actor);
+            if (!$row->isOvertime()) {
+                throw new AttendanceChangeRefused('Photos can be added to an overtime request only.', 422);
+            }
+            if ($lock = AttendanceDateLock::forDate($row->dateString())) {
+                throw new AttendanceChangeRefused($this->changes->lockMessage($lock), 423);
+            }
+            $this->assertRoom(count($row->photoNames()), count($photos));
+        };
+        // Before the photos are opened and stored; again below, under the lock.
+        $check($request);
+
+        return $this->photos->with($photos, fn (array $names) => [$this->changes->withLockRetry(function () use ($request, $names, $actor, $check) {
+            $this->changes->lockEmployeeById($request->employee_id);
+            $row = AttendanceChangeRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $check($row);
+            $row->update([
+                'details'    => AttendanceChangeRequest::detailsWithPhotos($row->details, $names, $actor),
+                'version'    => $row->version + 1,
+                'changed_at' => now(),
+            ]);
+
+            return $row;
+        }), true]);
+    }
+
+    /**
+     * Keep the photos of an overtime the CEO saved directly. An official change has no place for
+     * them, so they sit on a row of this table that is approved from the start and points at that
+     * change: the edit history and the Approved list then find them like any other.
+     *
+     * @param string[] $names
+     */
+    public function keepDirectPhotos(Employee $employee, string $date, \App\Models\AttendanceOverride $saved, array $names, User $ceo): void
+    {
+        AttendanceChangeRequest::create([
+            'employee_id'    => $employee->id,
+            'work_date'      => $date,
+            'field'          => AttendanceChangeRequest::FIELD_OVERTIME,
+            'new_value'      => $saved->new_value,
+            'old_value'      => $saved->old_value,
+            'day_state'      => $this->dayState($employee, $date),
+            'details'        => AttendanceChangeRequest::detailsWithPhotos(null, $names, $ceo),
+            'reason'         => $saved->reason,
+            'origin'         => AttendanceChangeRequest::ORIGIN_DIRECT,
+            'requested_by'   => $ceo->id,
+            'status'         => AttendanceChangeRequest::STATUS_APPROVED,
+            'pending_marker' => null,
+            'version'        => 1,
+            'decided_by'     => $ceo->id,
+            'decided_at'     => now(),
+            'applied_type'   => 'attendance_override',
+            'applied_id'     => $saved->id,
+        ]);
     }
 
     /**

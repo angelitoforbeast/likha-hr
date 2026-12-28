@@ -751,6 +751,47 @@ As HR, I want to be told who has no employment status and fix it right there, so
 | S-022.5.2 | happy | Attendance in a draft, or after the last final payroll: the row warns that the last days may not be paid yet | `ScreenTest::test_s_022_5_2_warns_when_the_last_pay_may_be_open` | Passed · 2026-12-29 · auto |
 
 
+## Slice 023 – HR checks the payroll Excel against a run, and creates one, without seeing the pay
+
+Slice 023: 52 tests, 0 failed, 0 blocked, 0 skipped
+
+Tests live in `tests/Feature/ExcelCheck/`, on the draft for Nov 11–25, 2026 with invented people. `PayrollXlsx` builds an Excel in HR's layout.
+
+### S-023 Does the Excel tally with the site (P1)
+As HR, I want to upload the payroll Excel and be told who is not the same and why, so that I can fix it before the CEO finalizes.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-023.1.1 | happy | The button is on the list and the run page; the form takes one .xlsx | `UploadTest::test_s_023_1_1_the_buttons_and_the_form` | Passed · 2026-12-29 · auto |
+| S-023.1.2 | negative | Another cutoff: both are named, nothing is compared, the right run is one click away, or there is none yet | `UploadTest::test_s_023_1_2_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.1.3 | edge | Check anyway; one payslip tab with another cutoff | `UploadTest::test_s_023_1_3_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.1.4 | negative | Not an Excel, old .xls, password, damaged, too big (above 2 MB and above what the server takes), no payslips, numbers not saved: each has its own message | `UploadTest::test_s_023_1_4_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.1.5 | negative | An outside entity, a part that unpacks to 60 MB, 6,000 rows: refused | `UploadTest::test_s_023_1_5_hostile_files` | Passed · 2026-12-29 · auto |
+| S-023.1.6 | edge | Moved rows and columns read the same; tags and formulas are only text | `UploadTest::test_s_023_1_6_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.2.1 | happy | "Everything is the same", both totals, people folded away | `AnswerTest::test_s_023_2_1_everything_is_the_same` | Passed · 2026-12-29 · auto |
+| S-023.2.2 | happy | One person differs: both nets, the line, the day, the link | `AnswerTest::test_s_023_2_2_one_person_differs` | Passed · 2026-12-29 · auto |
+| S-023.2.3 | edge | Two half days as one absence in the Excel, 480 minutes on the site: the same | `AnswerTest::test_s_023_2_3_half_days_counted_in_two_ways` | Passed · 2026-12-29 · auto |
+| S-023.2.4 | edge | Under 1 peso is listed as rounding; 1 peso is a difference | `AnswerTest::test_s_023_2_4_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.2.5 | happy | Reasons: overtime waiting, typed without hours, allowance and rent added by hand, a request on the day, late minutes, holidays, days without an employment status, a deduction on one side, another rate | `AnswerTest::test_s_023_2_5_*` (11 tests) | Passed · 2026-12-29 · auto |
+| S-023.2.6 | edge | Two payslip tabs of one person are added together | `AnswerTest::test_s_023_2_6_two_tabs_of_one_person` | Passed · 2026-12-29 · auto |
+| S-023.2.7 | edge | The site changed after the run was computed: said, with what a recompute gives; not for a final run | `AnswerTest::test_s_023_2_7_the_site_has_newer_data` | Passed · 2026-12-29 · auto |
+| S-023.3.1 | happy | Only in the Excel, only on the site, and why | `NeedsCheckingTest::test_s_023_3_1_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.3.2 | happy | A name that fits no one or two people: HR picks, the answer changes, nothing is saved | `NeedsCheckingTest::test_s_023_3_2_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-023.3.3 | edge | Paid while inactive | `NeedsCheckingTest::test_s_023_3_3_paid_while_inactive` | Passed · 2026-12-29 · auto |
+| S-023.3.4 | edge | Sums that do not add up, a TOTAL that leaves someone out, hours paid 0.00, another spelling, a number that is not saved | `NeedsCheckingTest::test_s_023_3_4_*` (4 tests) | Passed · 2026-12-29 · auto |
+| S-023.3.5 | happy | Approvals waiting inside the cutoff | `NeedsCheckingTest::test_s_023_3_5_waiting_for_approval` | Passed · 2026-12-29 · auto |
+| S-023.3.6 | edge | The same net pay with other lines is listed | `NeedsCheckingTest::test_s_023_3_6_same_net_pay_with_other_lines` | Passed · 2026-12-29 · auto |
+| S-023.4.1 | negative | The whole database is the same after a check and a check again; only reads; no file is left | `NeedsCheckingTest::test_s_023_4_1_nothing_is_changed_or_kept` | Passed · 2026-12-29 · auto |
+| S-023.4.2 | negative | What was read, when changed, another user's or older than 12 hours: upload again | `NeedsCheckingTest::test_s_023_4_2_what_was_read_cannot_be_changed_or_borrowed` | Passed · 2026-12-29 · auto |
+| S-023.5.1 | happy | HR and Admin: menu, list, Create, Check; the run is the same draft as the CEO's | `HrAccessTest::test_s_023_5_1_menu_list_and_create` | Passed · 2026-12-29 · auto |
+| S-023.5.2 | negative | Every other payroll address is 403, also as JSON; a payroll address added later is refused until it is listed | `HrAccessTest::test_s_023_5_2_*`, `NoPayAnywhereTest::test_s_023_5_2_*` | Passed · 2026-12-29 · auto |
+| S-023.5.3 | negative | No pay computed by the site in the page, JSON, headers, messages or log: every GET address of the site, every answer of the check, creating a run, and a database error while creating | `HrAccessTest::test_s_023_5_3_*`, `NoPayAnywhereTest::test_s_023_5_3_*` (4 tests) | Passed · 2026-12-29 · auto |
+| S-023.5.4 | happy | What HR sees: who, which line, days and minutes, what to check, the amounts of the Excel | `HrAccessTest::test_s_023_5_4_what_hr_sees` | Passed · 2026-12-29 · auto |
+| S-023.5.5 | edge | Each permission alone gives only its own part; none gives 403 | `HrAccessTest::test_s_023_5_5_each_permission_alone` | Passed · 2026-12-29 · auto |
+| S-023.5.6 | edge | A draft for the cutoff exists: asked first, with a link to check it | `HrAccessTest::test_s_023_5_6_a_draft_for_the_cutoff_exists` | Passed · 2026-12-29 · auto |
+| S-023.5.7 | edge | The migration adds six rows once, keeps a setting of the CEO, and its way back removes them | `HrAccessTest::test_s_023_5_7_the_six_rows` | Passed · 2026-12-29 · auto |
+| S-023.6 | edge | 390 and 1366 px without sideways scroll | looked at in a browser | Passed · 2026-12-29 · manual |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -776,3 +817,5 @@ As HR, I want to be told who has no employment status and fix it right there, so
 - [ ] S-020.4 The Menu button on a phone, on the pages HR uses (production, after release)
 - [ ] S-021.1 On a real Android phone and a real iPhone: type 700 in Time Out of a day, tap 7:00 PM, save (production, after release)
 - [ ] S-022.1 On HR's account: the count in the menu, Fix now, one row saved and undone (production, after release)
+- [ ] S-023.5 After the release and the migration: HR's own account sees Payroll, Create and Check with Excel, uploads the cutoff's Excel, and gets 403 on the run page (production)
+- [ ] S-023.2 The CEO checks the same Excel and sees both totals and the difference (production)

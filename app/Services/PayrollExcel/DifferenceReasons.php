@@ -61,6 +61,9 @@ final class DifferenceReasons
     public function of(string $kind, array $person, SitePayslip $site, Employee $employee, array $shown): array
     {
         $excel = $person['lines'][$kind] ?? ['quantity' => 0.0, 'amount' => 0.0];
+        if ($site->isNotPaid()) {
+            return $kind === current($shown) ? $this->withoutStatus($site, $employee) : [['Nothing is paid or deducted on the site until the employment status is set.', null]];
+        }
 
         return match (true) {
             in_array($kind, PayrollLines::WORK, true) => $this->work($kind, $excel, $person, $site, $employee, $shown),
@@ -101,9 +104,12 @@ final class DifferenceReasons
         // The days are told once, on the first of these lines that is shown.
         $first = current(array_intersect(['absences', 'days', 'late'], $shown));
         if ($kind === $first) {
-            array_push($reasons, ...$this->days($person['days'], $site, $employee));
+            array_push($reasons, ...$this->withoutStatus($site, $employee), ...$this->days($person['days'], $site, $employee));
             foreach (PayrollMinutes::of($site->item)->warnings as $warning) {
-                $reasons[] = [$warning, $this->links->employee($employee, '', 'Open the employee')];
+                // Said above, with the days.
+                if (!str_contains($warning, 'without an employment status')) {
+                    $reasons[] = [$warning, $this->links->employee($employee, '', 'Open the employee')];
+                }
             }
         }
         if ($kind === 'late') {
@@ -111,6 +117,19 @@ final class DifferenceReasons
         }
 
         return $reasons ?: [['Compare the days with the Attendance Calendar.', $this->links->calendar($employee, $this->from, $this->to)]];
+    }
+
+    /** The days the site does not pay because no employment status covers them (spec 024). */
+    private function withoutStatus(SitePayslip $site, Employee $employee): array
+    {
+        $dates = $site->datesWithoutStatus();
+        if (!$dates) {
+            return [];
+        }
+        $days = $site->isNotPaid() ? 'no employment status in this cutoff, so the site pays nothing'
+            : 'no employment status on ' . implode(', ', array_map(fn ($date) => Carbon::parse($date)->format('M j'), $dates)) . ', so the site does not pay ' . (count($dates) === 1 ? 'that day' : 'those days');
+
+        return [["The employee has {$days}. Set the status, then recompute the run.", $this->links->employee($employee, 'employment-status', 'Open Employment Status')]];
     }
 
     /** As many days, minutes or hours on both sides, at another daily rate. */

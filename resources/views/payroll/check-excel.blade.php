@@ -83,11 +83,11 @@
         @endif
         @if($answer['changed'])
         <div class="alert alert-warning py-2 mt-3 mb-0">
-            <strong>The site changed after this run was computed</strong>, for {{ $answer['changed'] }} {{ \Illuminate\Support\Str::plural('person', $answer['changed']) }}.
+            <strong>The site changed after this run was computed.</strong> A recompute changes the pay of {{ $answer['changed'] }} {{ \Illuminate\Support\Str::plural('person', $answer['changed']) }}.
             @if($answer['runLink'])
-            Press Recompute on the <a href="{{ $answer['runLink'][0] }}" target="_blank" rel="noopener">payroll run</a>, then press Check again.
+            If this payroll is not paid yet, press Recompute on the <a href="{{ $answer['runLink'][0] }}" target="_blank" rel="noopener">payroll run</a>, then Check again.
             @else
-            Ask the CEO to recompute this run, then press Check again.
+            If this payroll is not paid yet, ask the CEO to recompute this run, then press Check again.
             @endif
         </div>
         @endif

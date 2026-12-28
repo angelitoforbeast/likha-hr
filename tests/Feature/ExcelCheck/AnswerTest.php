@@ -159,6 +159,35 @@ class AnswerTest extends ExcelCheckTestCase
         $this->assertStringContainsString('has no holiday pay', $this->card($this->upload($file)->getContent(), $lito));
     }
 
+    /** Spec 024 writes "no_status" rows; they are put in by hand here, so 023 does not need it. */
+    public function test_s_023_2_5_days_without_an_employment_status(): void
+    {
+        $lito = $this->worker('Lito Ramos');
+        $this->computeRun();
+        $item = $this->itemOf($lito);
+        $rows = $item->daily_breakdown;
+        foreach ($rows as $i => $row) {
+            if (in_array($row['date'], ['2026-11-12', '2026-11-13'], true)) {
+                $rows[$i] = ['type' => 'no_status', 'amount' => 0, 'work_mins' => 0, 'warnings' => ['Days without an employment status are not paid. Set the status.']] + $row;
+            }
+        }
+        $item->update(['daily_breakdown' => $rows, 'base_pay' => 4840, 'gross_pay' => 4840, 'final_pay' => 4840]);
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['attendance' => $this->sheetDays()]);
+        $html = $this->upload($file)->getContent();
+        $card = $this->card($html, $lito);
+        $this->assertSame(1, substr_count($card, 'no employment status on Nov 12, Nov 13, so the site does not pay those days. Set the status, then recompute the run.'));
+        $this->assertStringNotContainsString('Days without an employment status', $card);
+        $this->assertStringContainsString("/employees/{$lito->id}/edit#employment-status", $html);
+
+        $rows = array_map(fn ($row) => ['type' => 'no_status', 'amount' => 0, 'work_mins' => 0] + $row, $rows);
+        $item->update(['daily_breakdown' => $rows, 'base_pay' => 0, 'gross_pay' => 0, 'final_pay' => 0]);
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['deductions' => ['other' => 100.0]]);
+        $card = $this->card($this->upload($file)->getContent(), $lito);
+        $this->assertStringContainsString('no employment status in this cutoff, so the site pays nothing.', $card);
+        $this->assertStringContainsString('Nothing is paid or deducted on the site until the employment status is set.', $card);
+        $this->assertStringNotContainsString('added by hand', $card);
+    }
+
     public function test_s_023_2_5_deduction_on_one_side(): void
     {
         $lito = $this->worker('Lito Ramos');

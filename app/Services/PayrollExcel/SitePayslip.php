@@ -72,6 +72,18 @@ final class SitePayslip
         return array_column($this->rows(), null, 'date');
     }
 
+    /** @return string[] the dates not paid because no employment status covers them (spec 024) */
+    public function datesWithoutStatus(): array
+    {
+        return array_column(array_filter($this->rows(), fn ($row) => ($row['type'] ?? '') === 'no_status'), 'date');
+    }
+
+    /** No day of the cutoff has an employment status: nothing is paid and nothing is deducted. */
+    public function isNotPaid(): bool
+    {
+        return $this->datesWithoutStatus() && !array_diff(array_column($this->rows(), 'type'), ['no_status', 'before_start']);
+    }
+
     /**
      * What a day is on the site, in the words of the Excel's own remarks; null for a holiday
      * not worked, which the holiday lines speak of.

@@ -689,7 +689,10 @@ class AttendanceCalendarController extends Controller
                 }
                 if ($otChange !== null) {
                     $saved = $this->changes->setApprovedOvertime($employee, $dateStr, $otChange['minutes'], $reason, $user);
-                    if ($photoNames && $saved) {
+                    if ($photoNames && !$saved) {
+                        throw new AttendanceChangeRefused('The overtime could not be saved, so nothing was saved.', 422);
+                    }
+                    if ($photoNames) {
                         $this->requests->keepDirectPhotos($employee, $dateStr, $saved, $photoNames, $user);
                     }
                 }

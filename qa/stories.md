@@ -663,6 +663,40 @@ As HR, we want every place to show the overtime that was paid, and to see what a
 | S-018.2.2 | happy | `payroll:compare` on a draft computed before 018 lists only the eligible employee with holiday OT: ot_pay, gross, net and the changed days; ordinary OT and not-eligible employees are not listed; nothing is written | `HolidayOtScreensTest::test_s_018_2_2_compare` | Passed · 2026-12-14 · auto |
 | S-018.3 | negative | Given the existing suites, then they pass | full suite: 569 tests (555 at d5c4d2f), one process; the one failure is the date-bound S-10.1, failing at d5c4d2f too | Passed · 2026-12-14 · auto |
 
+## Slice 020 – An overtime request carries photo proof
+
+Slice 020: 22 passed, 0 failed, 0 blocked, 0 skipped
+
+Tests live in `tests/Feature/OtPhotos/`, on the fixtures of slice 002 with invented people and pictures.
+
+### S-020 Overtime is asked with photos the approver can look at (P1)
+As the CEO, I want proof with every overtime request, so that I approve what was really agreed.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-020.1.1 | happy | HR asks 2 h with 3 photos: one waiting request, 3 stored files, nothing official changes | `AskWithPhotosTest::test_s_020_1_1_ask_with_photos` | Passed · 2026-12-29 · auto |
+| S-020.1.2 | negative | Adding overtime without a photo is refused with "Add at least one photo as proof of the overtime."; no request, no file; an admin the same | `AskWithPhotosTest::test_s_020_1_2_no_photo` | Passed · 2026-12-29 · auto |
+| S-020.1.3 | negative | The photo is asked for with times in the same save, when a lower request is raised, by the change address and in the service itself; the bulk action and the Attendance Viewer cannot ask for overtime | `AskWithPhotosTest::test_s_020_1_3_every_path` | Passed · 2026-12-29 · auto |
+| S-020.1.4 | happy | Lowering, 0 and revert to auto need no photo and may carry one | `AskWithPhotosTest::test_s_020_1_4_lowering_needs_none` | Passed · 2026-12-29 · auto |
+| S-020.1.5 | edge | Asking again keeps the photos sent and adds the new ones, 10 in all; a request after a withdrawal needs its own | `AskWithPhotosTest::test_s_020_1_5_ask_again` | Passed · 2026-12-29 · auto |
+| S-020.1.6 | happy | The CEO saves without a photo; with photos they show in the edit history and the Approved list | `AskWithPhotosTest::test_s_020_1_6_ceo` | Passed · 2026-12-29 · auto |
+| S-020.1.7 | edge | Photos without an overtime change are refused with a clear message, nothing stored | `AskWithPhotosTest::test_s_020_1_7_photos_without_overtime` | Passed · 2026-12-29 · auto |
+| S-020.2.1 | negative | PHP, SVG, HTML, PDF, GIF, HEIC, a cut picture, an empty file and a picture of 30000 x 30000, all named .jpg, are refused; nothing stays | `PhotoFilesTest::test_s_020_2_1_not_a_picture` | Passed · 2026-12-29 · auto |
+| S-020.2.2 | edge | More than 10 photos, or one over 10 MB, is refused; 10 are taken | `PhotoFilesTest::test_s_020_2_2_limits` | Passed · 2026-12-29 · auto |
+| S-020.2.3 | happy | A big PNG or WebP is kept as a JPG of 1600 on the long side; a small one keeps its size | `PhotoFilesTest::test_s_020_2_3_shrunk` | Passed · 2026-12-29 · auto |
+| S-020.2.4 | happy | The location and all hidden data are gone, and a sideways photo is upright | `PhotoFilesTest::test_s_020_2_4_exif` | Passed · 2026-12-29 · auto |
+| S-020.2.5 | negative | A file that cannot be stored means no request; a request that fails means no file | `PhotoFilesTest::test_s_020_2_5_all_or_nothing` | Passed · 2026-12-29 · auto |
+| S-020.3.1 | happy | The CEO and users of the calendar get the photo with nosniff and private headers | `PhotoAccessTest::test_s_020_3_1_allowed` | Passed · 2026-12-29 · auto |
+| S-020.3.2 | negative | Without the calendar permission: 403, also for a photo that does not exist; a guest gets the login page | `PhotoAccessTest::test_s_020_3_2_refused` | Passed · 2026-12-29 · auto |
+| S-020.3.3 | negative | A photo is found only under its own request; anything else is 404 | `PhotoAccessTest::test_s_020_3_3_other_address` | Passed · 2026-12-29 · auto |
+| S-020.3.4 | happy | HR adds photos to its own waiting request; the CEO must look again; they stay after the approval | `PhotoAccessTest::test_s_020_3_4_add_more` | Passed · 2026-12-29 · auto |
+| S-020.3.5 | negative | Another person's, a decided or another kind of request, or a locked date: refused, no file | `PhotoAccessTest::test_s_020_3_5_add_refused` | Passed · 2026-12-29 · auto |
+| S-020.4.1 | happy | The approvals card shows each photo and the count, and "No photo" where there is none; both can be approved | `PhotoScreensTest::test_s_020_4_1_approvals_cards` | Passed · 2026-12-29 · auto |
+| S-020.4.2 | happy | The Approved, Rejected and Withdrawn lists keep the photos | `PhotoScreensTest::test_s_020_4_2_past_lists` | Passed · 2026-12-29 · auto |
+| S-020.4.3 | happy | The calendar shows them on the waiting and the rejected request and in the edit history | `PhotoScreensTest::test_s_020_4_3_calendar` | Passed · 2026-12-29 · auto |
+| S-020.4.4 | edge | The photo controls are on the page; 390 and 1366 px without sideways scroll (looked at in a browser) | `PhotoScreensTest::test_s_020_4_4_controls` | Passed · 2026-12-29 · auto |
+| S-020.5 | negative | Payroll is the same before and after the request, until it is approved | `AskWithPhotosTest::test_s_020_5_payroll_untouched` | Passed · 2026-12-29 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -683,3 +717,6 @@ As HR, we want every place to show the overtime that was paid, and to see what a
 - [ ] S-017.4 After deploy and before anyone recomputes: run `payroll:compare` on the chosen draft and review every pay difference; then HR recomputes and reviews the pay (production)
 - [ ] S-017.1 After that recompute, the payslip and print layout of one employee with a warning and one with a missing punch, with the site's real styles (production)
 - [ ] S-018.2 After deploy and before anyone recomputes: `payroll:compare` on the drafts with Nov 2 and Nov 30 lists the holiday OT of the 11 employees (100.78 → 136.26 and → 209.63 each) and nothing else from 018; then one payslip with holiday OT, with the site's real styles (production)
+- [ ] S-020.1 On a real Android phone and a real iPhone: Add photos (gallery) and Take photo (camera) in the overtime box, send, and the CEO opens the photos large on a phone (production, after release)
+- [ ] S-020.1 On a computer: a real screenshot pasted with Ctrl+V in the overtime box (production, after release)
+- [ ] S-020.4 The Menu button on a phone, on the pages HR uses (production, after release)

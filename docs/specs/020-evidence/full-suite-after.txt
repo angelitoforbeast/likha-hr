@@ -1,0 +1,9 @@
+# Full suite at c32c5e3, one process, 2026-12-29 02:39
+# Command: php vendor/bin/phpunit (phpunit.xml as is: SQLite in memory)
+
+Time: 02:59.454, Memory: 138.00 MB
+1) Tests\Feature\Approvals\ApprovalsPageTest::test_s_10_1_nav_count_and_list
+   tests\Feature\Approvals\ApprovalsPageTest.php:160
+Tests: 591, Assertions: 167710, Failures: 1.
+
+The same test fails at 045912d, at the same line (date-bound).

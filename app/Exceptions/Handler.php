@@ -3,8 +3,10 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -27,6 +29,21 @@ class Handler extends ExceptionHandler
     {
         $this->reportable(function (Throwable $e) {
             //
+        });
+
+        // Spec 023: Laravel writes a failed statement with its values into the log. For the
+        // payroll tables those are people's pay, so only the error and the place are written.
+        $this->reportable(function (QueryException $e) {
+            if (!str_contains($e->getSql(), 'payroll_')) {
+                return true;
+            }
+            $place = collect($e->getTrace())->first(fn ($frame) => str_starts_with($frame['file'] ?? '', app_path()));
+            Log::error('A payroll statement failed in the database. Its values are left out here.', [
+                'sqlstate' => $e->errorInfo[0] ?? $e->getCode(), 'error' => $e->errorInfo[1] ?? null, 'sql' => $e->getSql(),
+                'at' => $place ? $place['file'] . ':' . ($place['line'] ?? '?') : null,
+            ]);
+
+            return false;
         });
 
         // Spec 023: an Excel above what the server takes never reaches the page. The answer is

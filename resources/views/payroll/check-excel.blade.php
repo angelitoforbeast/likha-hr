@@ -64,10 +64,11 @@
 {{-- The answer --}}
 <div class="card border-0 shadow-sm mb-3" id="answer">
     <div class="card-body">
-        <h4 class="mb-3 {{ $answer['isSame'] ? 'text-success' : 'text-danger' }}">
+        <h4 class="mb-1 {{ $answer['isSame'] ? 'text-success' : 'text-danger' }}">
             <i class="bi {{ $answer['isSame'] ? 'bi-check-circle' : 'bi-exclamation-circle' }}"></i> {{ $answer['headline'] }}
         </h4>
-        <div class="d-flex flex-wrap gap-3">
+        @if($answer['made'])<div class="text-muted">{{ $answer['made'] }}</div>@endif
+        <div class="d-flex flex-wrap gap-3 mt-3">
             <div class="check-total"><span class="text-muted">In the Excel</span> <span class="fs-5 d-block">{{ $answer['excelTotal'] }}</span></div>
             @if($answer['seesPay'])
             <div class="check-total"><span class="text-muted">On the site</span> <span class="fs-5 d-block">{{ $answer['siteTotal'] }}</span></div>

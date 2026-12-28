@@ -62,11 +62,12 @@ final class PayrollExcelCheck
         [$matched, $asked] = $this->match($who);
         $different = $rounding = $same = [];
         $otherLines = [];
-        $notSame = count(array_filter($asked, fn ($ask) => $ask['picked'] === null));
+        $toPick = count(array_filter($asked, fn ($ask) => $ask['picked'] === null));
+        $oneSide = 0;
 
         foreach ($this->items as $id => $item) {
             if (!in_array($id, $matched, true)) {
-                $notSame++;
+                $oneSide++;
                 $this->needs[] = ["{$this->nameOf($id)} is on the site but not in the Excel." . ($this->seesPay ? ' Site ' . $this->pay((float) $item->final_pay) . '.' : ''), $this->links->adjustment($item)];
             }
         }
@@ -74,7 +75,7 @@ final class PayrollExcelCheck
             $person = $this->book->people[$key];
             $item = $id === null ? null : $this->items->get($id);
             if (!$item) {
-                $notSame++;
+                $oneSide++;
                 $this->onlyInExcel($person, $id);
                 continue;
             }
@@ -112,9 +113,12 @@ final class PayrollExcelCheck
         usort($different, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
         sort($same, SORT_NATURAL | SORT_FLAG_CASE);
 
+        $notSame = $toPick + $oneSide + count($different);
+
         return [
-            'headline'    => $this->headline($notSame + count($different), count($rounding), $this->needs || $changed || $otherCutoff),
-            'isSame'      => $notSame + count($different) === 0,
+            'headline'    => $this->headline($notSame, count($rounding), $this->needs || $changed || $otherCutoff),
+            'isSame'      => $notSame === 0,
+            'made'        => $this->madeOf(count($different), $oneSide, $toPick),
             'excelTotal'  => PayrollLines::peso($excelTotal),
             'siteTotal'   => $this->pay($siteTotal),
             'difference'  => $this->pay(abs($excelTotal - $siteTotal)),
@@ -272,7 +276,7 @@ final class PayrollExcelCheck
             }
             $lines[] = [
                 'label' => 'Daily rate', 'adjustments' => [],
-                'difference' => $byRate ? $this->pay(abs($byRate)) : null, 'higher' => $byRate ? $this->higher($byRate) : '',
+                'difference' => $byRate ? $this->pay(abs($byRate)) : null, 'higher' => $this->paysMore($byRate),
                 'excel' => ['', implode(' and ', array_map([PayrollLines::class, 'peso'], $rates))],
                 'site'  => ['', $this->seesPay ? implode(' and ', array_map([PayrollLines::class, 'peso'], $siteRates)) : null],
                 'reasons' => array_merge($byRate ? [['The days are the same. Only the daily rate makes it different.', null]] : [], $this->reasons->rate($person, $site, $employee)),
@@ -286,7 +290,7 @@ final class PayrollExcelCheck
                 'excel'       => [PayrollLines::quantity($kind, $excel['quantity']), PayrollLines::peso($excel['amount'])],
                 'site'        => [PayrollLines::quantity($kind, $site->quantity($kind)), $this->pay($site->amount($kind))],
                 'difference'  => $this->pay(abs($effect)),
-                'higher'      => $this->higher($effect),
+                'higher'      => $this->paysMore($effect),
                 'adjustments' => $this->seesPay ? array_map(fn ($line) => "{$line['name']}: " . PayrollLines::peso($line['amount']), $site->adjustments[$kind] ?? []) : [],
                 'reasons'     => $this->reasons->of($kind, $person, $site, $employee, array_keys($effects)),
             ];
@@ -295,7 +299,7 @@ final class PayrollExcelCheck
         if (abs($rest) >= self::ROUNDING) {
             $lines[] = [
                 'label' => 'Not explained by the lines', 'excel' => ['', ''], 'site' => ['', ''], 'adjustments' => [],
-                'difference' => $this->pay(abs($rest)), 'higher' => $this->higher($rest),
+                'difference' => $this->pay(abs($rest)), 'higher' => $this->paysMore($rest),
                 'reasons' => [['Compare the payslip tab with the payslip on the site. The sums in the Excel may not add up, or the deductions are more than the pay (the site never pays below zero).', null]],
             ];
         }
@@ -377,6 +381,18 @@ final class PayrollExcelCheck
         };
     }
 
+    /** What the number in the headline is made of, when it is more than one kind. */
+    private function madeOf(int $different, int $oneSide, int $toPick): string
+    {
+        $parts = array_filter([
+            $different ? "{$different} with another net pay" : '',
+            $oneSide ? "{$oneSide} only in the Excel or only on the site" : '',
+            $toPick ? "{$toPick} " . ($toPick === 1 ? 'name' : 'names') . ' to pick' : '',
+        ]);
+
+        return count($parts) > 1 || $toPick ? implode(', ', $parts) . '.' : '';
+    }
+
     private function nameOf(int $id): string
     {
         return $this->employees->get($id)?->display_name ?? "Employee {$id}";
@@ -391,6 +407,12 @@ final class PayrollExcelCheck
     private function higher(float $difference): string
     {
         return !$this->seesPay || abs($difference) < 0.005 ? '' : ($difference > 0 ? 'The Excel is higher' : 'The site is higher');
+    }
+
+    /** Of one line: a smaller deduction pays more, so "higher" would mislead there. */
+    private function paysMore(float $effect): string
+    {
+        return !$this->seesPay || abs($effect) < 0.005 ? '' : ($effect > 0 ? 'The Excel pays more' : 'The site pays more');
     }
 
     private static function round(float $amount): float

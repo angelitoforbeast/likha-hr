@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature\ExcelCheck;
+
+use App\Models\Employee;
+use App\Models\PayrollItem;
+use App\Models\PayrollRun;
+use App\Models\User;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+
+/**
+ * S-023.5, once more and wider: whatever address HR opens, no pay the site computed is in the
+ * page, the JSON, a header (a file name), an error or the log. New payroll addresses are
+ * refused for HR unless they are added to the list here on purpose.
+ */
+class NoPayAnywhereTest extends ExcelCheckTestCase
+{
+    /** The payroll addresses HR may use; every other one must answer 403. */
+    private const FOR_HR = ['GET payroll', 'GET payroll/create', 'POST payroll', 'GET payroll/{run}/check-excel', 'POST payroll/{run}/check-excel'];
+
+    private Employee $lito;
+
+    /** @var string[] everything written to the log */
+    private array $logged = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->permission('admin', 'nav_payroll', false);
+        $this->permission('hr_staff', 'nav_payroll', false);
+        // Odd rates, so every computed amount is one no page would show by chance.
+        $this->lito = $this->worker('Lito Ramos', ['2026-11-12' => 443, '2026-11-13' => null], 437.0);
+        $nena = $this->worker('Nena Santos', ['2026-11-17' => 401], 453.0);
+        $this->approveOvertime($this->lito, '2026-11-19', 95);
+        $this->benefit($this->lito, 'SSS Premium', 317);
+        $this->benefit($this->lito, 'PhilHealth Premium', 211);
+        $this->adjustment($nena, 731, 'Transpo Allowance');
+        $this->computeRun();
+        $this->ask($this->lito, '2026-11-13', 'time_out', '17:00:00');
+        Event::listen(MessageLogged::class, function (MessageLogged $event) {
+            $this->logged[] = $event->message . ' ' . print_r(array_map(fn ($value) => $value instanceof \Throwable ? (string) $value : $value, $event->context), true);
+        });
+        Http::preventStrayRequests();
+    }
+
+    public function test_s_023_5_2_the_payroll_addresses_hr_may_use(): void
+    {
+        $item = $this->itemOf($this->lito);
+        foreach ([$this->h, $this->m] as $user) {
+            $open = [];
+            foreach (Route::getRoutes() as $route) {
+                if (!str_starts_with($route->uri(), 'payroll')) {
+                    continue;
+                }
+                $address = '/' . strtr($route->uri(), ['{run}' => $this->nov->id, '{item}' => $item->id]);
+                foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+                    $response = $this->actingAs($user)->call($method, $address);
+                    $this->assertClean($response, "{$method} {$route->uri()}");
+                    if ($response->status() !== 403) {
+                        $open[] = "{$method} {$route->uri()}";
+                    }
+                }
+            }
+            $this->assertEqualsCanonicalizing(self::FOR_HR, $open);
+        }
+    }
+
+    public function test_s_023_5_3_every_address_of_the_site(): void
+    {
+        $values = ['run' => $this->nov->id, 'item' => $this->itemOf($this->lito)->id, 'employee' => $this->lito->id, 'user' => $this->h->id];
+        $query = http_build_query(['date_from' => '2026-11-11', 'date_to' => '2026-11-25', 'cutoff_start' => '2026-11-11', 'cutoff_end' => '2026-11-25',
+            'month' => '2026-11', 'filter_type' => 'employee', 'employee_id' => $this->lito->id, 'run_id' => $this->nov->id]);
+        $seen = [];
+        foreach ([$this->h, $this->m] as $user) {
+            foreach (Route::getRoutes()->getRoutesByMethod()['GET'] as $route) {
+                $address = '/' . ltrim(preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => $values[$m[1]] ?? 1, $route->uri()), '/');
+                foreach (['text/html', 'application/json'] as $accept) {
+                    $response = $this->actingAs($user)->get("{$address}?{$query}", ['Accept' => $accept]);
+                    $this->assertClean($response, "{$user->role} {$accept} {$route->uri()}");
+                    $seen["{$user->role} {$route->uri()}"] = $response->baseResponse->getStatusCode();
+                }
+            }
+        }
+        $this->assertGreaterThan(80, count($seen));
+        // The sweep is worth something only if pages really opened.
+        foreach (['dashboard', 'employees', 'employees/{employee}/edit', 'attendance', 'attendance-calendar', 'payroll', 'payroll/{run}/check-excel'] as $page) {
+            $this->assertSame(200, $seen["hr_staff {$page}"], $page);
+        }
+        $this->assertSame([], array_keys(array_filter($seen, fn ($status) => $status >= 500)), 'pages that broke were not checked');
+    }
+
+    public function test_s_023_5_3_every_answer_of_the_check(): void
+    {
+        $file = (new PayrollXlsx())->person('Ramos, Lito', ['ot' => 3])->person('Santos, Nena')->person('Velasco, Pia');
+        $other = (new PayrollXlsx())->person('Ramos, Lito');
+        $other->cutoff = 'October 1, 2026 - October 15, 2026';
+        $unsaved = (new PayrollXlsx())->person('Ramos, Lito');
+        $unsaved->savedValues = false;
+        foreach ([$this->h, $this->m] as $user) {
+            $answer = $this->upload($file, $user);
+            $this->assertClean($answer->assertStatus(200), 'check');
+            $read = $this->readBack($answer);
+            $this->assertClean($this->again($read, ['who' => ['p3' => (string) $this->lito->id]], $user), 'pick');
+            $this->assertClean($this->upload($other, $user), 'other cutoff');
+            foreach ([$unsaved, 'nonsense', ''] as $bad) {
+                $this->assertClean($this->upload($bad, $user), 'refused file');
+                $this->assertClean($this->get("/payroll/{$this->nov->id}/check-excel"), 'refusal page');
+            }
+            foreach ([$answer, $this->upload($unsaved, $user)] as $any) {
+                $this->assertNull($any->headers->get('Content-Disposition'));
+            }
+            $this->assertClean($this->actingAs($user)->postJson("/payroll/{$this->nov->id}/check-excel", ['read' => $read]), 'JSON');
+        }
+    }
+
+    public function test_s_023_5_3_creating_a_run_and_an_error_while_creating(): void
+    {
+        config(['app.debug' => false]);
+        foreach ([$this->h, $this->m] as $user) {
+            foreach (['text/html', 'application/json'] as $accept) {
+                $response = $this->actingAs($user)->post('/payroll', ['cutoff_start' => '2026-11-11', 'cutoff_end' => '2026-11-25', 'another' => '1'], ['Accept' => $accept]);
+                $this->assertClean($response, 'create');
+                $this->assertClean($this->get($response->headers->get('Location')), 'after create');
+            }
+        }
+
+        // The database gives up while the items are stored: the error page says nothing of them.
+        DB::statement("CREATE TRIGGER full BEFORE INSERT ON payroll_items BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+        foreach (['text/html', 'application/json'] as $accept) {
+            $response = $this->actingAs($this->h)->post('/payroll', ['cutoff_start' => '2026-11-11', 'cutoff_end' => '2026-11-25', 'another' => '1'], ['Accept' => $accept]);
+            $response->assertStatus(500);
+            $this->assertClean($response, 'error while creating');
+        }
+        $this->assertStringContainsString('A payroll statement failed in the database', implode($this->logged));
+        $this->assertStringContainsString('PayrollService.php', implode($this->logged));
+    }
+
+    /** No computed amount in the body, a header, the messages for the next page, or the log. */
+    private function assertClean(TestResponse $response, string $where): void
+    {
+        $content = $response->baseResponse instanceof \Symfony\Component\HttpFoundation\StreamedResponse ? $response->streamedContent() : (string) $response->getContent();
+        // Encrypted text cannot be read, and could hold the digits of an amount by chance.
+        $content = preg_replace('/name="(read|_token)" value="[^"]+"/', '', $content);
+        $headers = clone $response->headers;
+        $headers->remove('Set-Cookie');
+        $flashed = json_encode(session()->only(['success', 'error', 'warning', '_old_input'])) . json_encode(session('errors')?->all() ?? []);
+        $all = ['answer' => $content, 'headers' => (string) $headers, 'messages' => $flashed, 'log' => implode("\n", $this->logged)];
+        foreach ($all as $part => $text) {
+            foreach (self::amounts() as $written) {
+                $this->assertDoesNotMatchRegularExpression('/(?<![\d.,])' . preg_quote($written, '/') . '(?!\d)/', $text, "{$where}: {$part} has an amount of the site");
+            }
+        }
+    }
+
+    /** Every pay amount the site computed for anyone, in each way it could be written. @return string[] */
+    private static function amounts(): array
+    {
+        $values = [];
+        $items = PayrollItem::all();
+        $fields = ['base_pay', 'late_deduction', 'early_deduction', 'absence_deduction', 'ot_pay', 'total_earnings', 'total_deductions', 'gross_pay', 'final_pay'];
+        foreach ($items as $item) {
+            foreach ($fields as $field) {
+                $values[] = (float) $item->{$field};
+            }
+        }
+        foreach (PayrollRun::all() as $run) {
+            foreach ($fields as $field) {
+                $values[] = (float) $items->where('payroll_run_id', $run->id)->sum($field);
+            }
+        }
+        // A daily rate is not computed pay: HR reads and sets it on the employee page.
+        $values = array_filter(array_unique(array_map(fn ($value) => (string) round($value, 2), $values)), fn ($value) => (float) $value >= 20 && !in_array((float) $value, [437.0, 453.0], true));
+        self::assertGreaterThan(8, count($values));
+
+        return array_values(array_unique(array_merge(...array_map(fn ($value) => [number_format((float) $value, 2), number_format((float) $value, 2, '.', ''), $value], array_values($values)))));
+    }
+}

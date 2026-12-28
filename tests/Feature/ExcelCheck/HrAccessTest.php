@@ -97,6 +97,7 @@ class HrAccessTest extends ExcelCheckTestCase
             $text = $this->text($again->getContent());
             $this->assertStringNotContainsString('secret-line', $text);
             $this->assertStringNotContainsString('higher', $text);
+            $this->assertStringNotContainsString('pays more', $text);
             $this->assertStringNotContainsString('Difference ₱', $text);
             $this->assertStringNotContainsString("/payroll/{$this->nov->id}\"", $again->getContent());
             $this->assertStringNotContainsString("/payroll/{$this->nov->id}#", $again->getContent());

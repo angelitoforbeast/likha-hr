@@ -16,7 +16,7 @@ class NeedsCheckingTest extends ExcelCheckTestCase
         $this->computeRun();
         $html = $this->upload((new PayrollXlsx())->person('Ramos, Lito')->person('Velasco, Pia'))->getContent();
 
-        $this->assertStringContainsString('2 people are not the same', $this->text($html));
+        $this->assertStringContainsString('2 people are not the same 1 only in the Excel or only on the site, 1 name to pick.', $this->text($html));
         $needs = $this->part($html, 'needs-checking');
         $this->assertStringContainsString('Omar Dizon is on the site but not in the Excel. Site ₱5,720.00.', $needs);
         $this->assertStringContainsString('Velasco, Pia', $this->part($html, 'who-is-this'));

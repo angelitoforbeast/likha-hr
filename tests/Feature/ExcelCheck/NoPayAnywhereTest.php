@@ -22,7 +22,8 @@ use Illuminate\Testing\TestResponse;
 class NoPayAnywhereTest extends ExcelCheckTestCase
 {
     /** The payroll addresses HR may use; every other one must answer 403. */
-    private const FOR_HR = ['GET payroll', 'GET payroll/create', 'POST payroll', 'GET payroll/{run}/check-excel', 'POST payroll/{run}/check-excel'];
+    private const FOR_HR = ['GET payroll', 'GET payroll/create', 'POST payroll', 'GET payroll/{run}/check-excel', 'POST payroll/{run}/check-excel',
+        'GET payroll/{run}/additions', 'POST payroll/{run}/additions'];
 
     private Employee $lito;
 
@@ -102,7 +103,7 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
         }
         $this->assertGreaterThan(80, count($seen));
         // The sweep is worth something only if pages really opened.
-        foreach (['dashboard', 'employees', 'employees/{employee}/edit', 'attendance', 'attendance-calendar', 'payroll', 'payroll/{run}/check-excel'] as $page) {
+        foreach (['dashboard', 'employees', 'employees/{employee}/edit', 'attendance', 'attendance-calendar', 'payroll', 'payroll/{run}/check-excel', 'payroll/{run}/additions'] as $page) {
             $this->assertSame(200, $seen["hr_staff {$page}"], $page);
         }
         $this->assertSame([], array_keys(array_filter($seen, fn ($status) => $status >= 500)), 'pages that broke were not checked');
@@ -154,6 +155,51 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
         }
         $this->assertStringContainsString('A payroll statement failed in the database', implode($this->logged));
         $this->assertStringContainsString('PayrollService.php', implode($this->logged));
+    }
+
+    /** S-025.2.1: every answer of the page where HR adds lines, for people with and without lines of the CEO. */
+    public function test_s_025_2_1_additions_and_deductions(): void
+    {
+        config(['app.debug' => false]);
+        $nena = Employee::where('actual_name', 'Nena Santos')->first(); // has a line of the CEO: Transpo Allowance, 731
+        $address = "/payroll/{$this->nov->id}/additions";
+        $line = ['name' => 'Double pay', 'kind' => 'add', 'amount' => '12.34'];
+        $save = fn (User $user, int $employee, array $lines, string $version, string $accept = 'application/json') => $this->actingAs($user)->from($address)
+            ->post($address, ['employee_id' => $employee, 'version' => $version, 'lines' => $lines], ['Accept' => $accept]);
+        foreach ([$this->h, $this->m] as $user) {
+            foreach ([$this->lito, $nena] as $employee) {
+                $stale = $save($user, $employee->id, [$line], 'stale')->assertStatus(409);
+                $saved = $save($user, $employee->id, [$line], $stale->json('person.version'))->assertStatus(200);
+                $version = $saved->json('version');
+                foreach ([
+                    'stale' => fn () => $stale,
+                    'saved' => fn () => $saved,
+                    'not valid' => fn () => $save($user, $employee->id, [['name' => '', 'kind' => 'add', 'amount' => '0']], $version)->assertStatus(422),
+                    'not valid, as a page' => fn () => $save($user, $employee->id, [['name' => '', 'kind' => 'add', 'amount' => '0']], $version, 'text/html')->assertStatus(302),
+                    'not theirs' => fn () => $save($user, $employee->id, [['id' => DB::table('payroll_adjustments')->where('name', 'Transpo Allowance')->value('id')] + $line], $version)->assertStatus(422),
+                    'nobody' => fn () => $save($user, 999999, [], 'x')->assertStatus(422),
+                    'the page' => fn () => $this->get($address)->assertStatus(200),
+                    'the page as JSON' => fn () => $this->get($address, ['Accept' => 'application/json'])->assertStatus(200),
+                    'the list' => fn () => $this->get('/payroll')->assertStatus(200),
+                ] as $where => $open) {
+                    $response = $open();
+                    $this->assertClean($response, "{$user->role} {$where}");
+                    $all = $response->getContent() . json_encode(session()->all());
+                    $this->assertDoesNotMatchRegularExpression('/Transpo|(?<![\d.])731(?!\d)/', $all, $where);
+                }
+            }
+        }
+
+        // The database gives up while the draft is saved: nothing is kept, and nothing is said of the pay.
+        preg_match('/id="person-' . $nena->id . '"[^>]*data-person="([^"]*)"/s', $this->get($address)->getContent(), $m);
+        $version = json_decode(html_entity_decode($m[1], ENT_QUOTES), true)['version'];
+        DB::statement("CREATE TRIGGER full BEFORE UPDATE ON payroll_items BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+        $before = $this->wholeDatabase();
+        foreach (['text/html', 'application/json'] as $accept) {
+            $this->assertClean($save($this->h, $nena->id, [$line], $version, $accept)->assertStatus(500), 'error while saving');
+        }
+        $this->assertSame($before, $this->wholeDatabase());
+        $this->assertStringContainsString('A payroll statement failed in the database', implode($this->logged));
     }
 
     /** No computed amount in the body, a header, the messages for the next page, or the log. */

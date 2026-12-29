@@ -1,0 +1,39 @@
+# The tests of spec 025 on the code of 05e8417 (before any code of spec 025), 2026-12-29
+Ceo Sees Authors (Tests\Feature\HrAdjustments\CeoSeesAuthors)
+ FAIL S 025 3 1 the author of each line
+ FAIL S 025 3 1 two lines that look the same
+ FAIL S 025 3 2 the ceo changes and removes a line of hr
+ FAIL S 025 3 3 no author on the files
+Hr Adds Lines (Tests\Feature\HrAdjustments\HrAddsLines)
+ FAIL S 025 1 1 two lines reach the draft
+ FAIL S 025 1 1 check with excel is offered
+ FAIL S 025 1 2 change and remove
+ FAIL S 025 1 3 recompute and a new run
+ FAIL S 025 1 4 refused with a plain message
+ FAIL S 025 1 4 the lines of the ceo count too
+ FAIL S 025 1 5 held without an employment status
+ FAIL S 025 1 6 hr users share their lines
+ FAIL S 025 1 7 changed while the page was open
+ FAIL S 025 1 7 the ceo does not lose a line of hr
+ FAIL S 025 1 7 finalized or deleted while saving
+Hr Sees No Pay (Tests\Feature\HrAdjustments\HrSeesNoPay)
+ FAIL S 025 2 3 only how many lines the ceo added
+ FAIL S 025 2 3 names offered are only those of hr
+ FAIL S 025 2 4 lines and people that are not for hr
+ FAIL S 025 2 4 who added a line cannot be sent
+ FAIL A line name with html is text
+ FAIL The page is not kept by the browser
+ FAIL Lines of a deleted account are not shown
+Permission And Release (Tests\Feature\HrAdjustments\PermissionAndRelease)
+ FAIL S 025 4 1 the permission alone and off
+ FAIL S 025 4 2 the migration
+ FAIL S 025 4 3 the code before the migration
+ FAIL S 025 4 4 a final run
+Tests: 26, Assertions: 34, Errors: 1, Failures: 25.
+No Pay Anywhere (Tests\Feature\ExcelCheck\NoPayAnywhere)
+ FAIL S 023 5 2 the payroll addresses hr may use
+ FAIL S 023 5 3 every address of the site
+ pass S 023 5 3 every answer of the check
+ pass S 023 5 3 creating a run and an error while creating
+ FAIL S 025 2 1 additions and deductions
+Tests: 5, Assertions: 32956, Errors: 1, Failures: 2.

@@ -170,11 +170,13 @@ class PayrollController extends Controller
         );
         $adjustmentLines = $adjustmentRows->map(fn ($rows) => PayrollAdjustment::forModal($rows));
         $adjustmentVersions = $adjustmentRows->map(fn ($rows) => PayrollAdjustment::version($rows));
-        // Spec 025: who added each line the run pays, under the name.
-        $paidLines = $items->mapWithKeys(fn ($item) => [$item->id => PayrollAdjustment::withAuthors($item->adjustmentLines(), $adjustmentRows[$item->employee_id] ?? collect())]);
+        // Spec 025: who added each line, under the name: the lines the run pays, or the ones held.
+        $shownLines = $items->mapWithKeys(fn ($item) => [$item->id => $canEdit && PayrollItem::notPaidWithoutStatus($item->daily_breakdown)
+            ? array_map(fn ($line) => $line + ['held' => true], $adjustmentLines[$item->employee_id] ?? [])
+            : PayrollAdjustment::withAuthors($item->adjustmentLines(), $adjustmentRows[$item->employee_id] ?? collect())]);
         $adjustmentNames = $canEdit ? PayrollAdjustment::nameSuggestions() : collect();
 
-        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'withoutStatus', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentVersions', 'paidLines', 'adjustmentNames'));
+        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'withoutStatus', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentVersions', 'shownLines', 'adjustmentNames'));
     }
 
     /**

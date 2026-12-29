@@ -164,8 +164,8 @@
                             @endif
                             {{-- Each adjustment line and who added it (spec 025) --}}
                             <div id="adj-lines-{{ $item->id }}" class="text-muted fw-normal" style="font-size:0.7rem;">
-                                @foreach($paidLines[$item->id] as $line)
-                                <div>{{ $line['name'] }} {{ number_format((float) $line['amount'], 2) }}{{ isset($line['by']) ? ', added by ' . $line['by'] : '' }}</div>
+                                @foreach($shownLines[$item->id] as $line)
+                                <div>{{ $line['name'] }} {{ number_format((float) $line['amount'], 2) }}{{ isset($line['by']) ? ', added by ' . $line['by'] : '' }}{{ isset($line['held']) ? ' (held, not in the pay)' : '' }}</div>
                                 @endforeach
                             </div>
                         </td>
@@ -449,10 +449,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('final-' + itemId).textContent = data.final_pay;
                 currentButton.dataset.lines = JSON.stringify(data.lines);
                 currentButton.dataset.version = data.version;
-                // A held line is not in the pay, so it is only in this window.
-                document.getElementById('adj-lines-' + itemId).replaceChildren(...(data.held ? [] : data.lines).map(l => {
+                document.getElementById('adj-lines-' + itemId).replaceChildren(...data.lines.map(l => {
                     const line = document.createElement('div');
-                    line.textContent = l.name + ' ' + money(Math.round(parseFloat(l.amount) * 100)) + (l.by ? ', added by ' + l.by : '');
+                    line.textContent = l.name + ' ' + money(Math.round(parseFloat(l.amount) * 100)) + (l.by ? ', added by ' + l.by : '') + (data.held ? ' (held, not in the pay)' : '');
                     return line;
                 }));
                 const held = document.getElementById('adjustmentsHeld');

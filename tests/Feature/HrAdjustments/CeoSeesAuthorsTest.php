@@ -52,6 +52,14 @@ class CeoSeesAuthorsTest extends HrAdjustmentsTestCase
         $this->assertSame('Bonus 5.00, added by Ceo Tester Bonus 5.00, added by Hr One', $this->shownFor($this->lito));
     }
 
+    public function test_s_025_3_1_a_held_line(): void
+    {
+        DB::table('employee_status_history')->where('employee_id', $this->lito->id)->delete();
+        $this->computeRun();
+        $this->saveHr($this->lito, [self::add('Double pay', '718')])->assertStatus(200);
+        $this->assertSame('Double pay 718.00, added by Hr One (held, not in the pay)', $this->shownFor($this->lito));
+    }
+
     public function test_s_025_3_2_the_ceo_changes_and_removes_a_line_of_hr(): void
     {
         $this->saveHr($this->lito, [self::add('Double pay', '718'), self::deduct('House rent', '1000')])->assertStatus(200);

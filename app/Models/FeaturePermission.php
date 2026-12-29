@@ -111,6 +111,12 @@ class FeaturePermission extends Model
         return self::canAccessAny($role, 'nav_payroll', 'payroll_excel_check');
     }
 
+    /** Spec 025: adding lines to a draft on a page that shows no pay. */
+    public static function canAddPayrollLines(string $role): bool
+    {
+        return self::canAccessNav($role, 'payroll_adjustments');
+    }
+
     /**
      * Check if a nav item should appear in the sidebar for a given role (visual only).
      * Respects the per-role checkbox even for CEO so CEO can declutter their sidebar.

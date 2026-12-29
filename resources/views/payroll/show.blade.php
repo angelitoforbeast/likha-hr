@@ -162,6 +162,12 @@
                             @if($itemMinutes->startsAfterCutoff)
                             <div class="text-muted fw-normal" style="font-size:0.7rem;">{{ $itemMinutes::STARTS_AFTER_CUTOFF }}</div>
                             @endif
+                            {{-- Each adjustment line and who added it (spec 025) --}}
+                            <div id="adj-lines-{{ $item->id }}" class="text-muted fw-normal" style="font-size:0.7rem;">
+                                @foreach($paidLines[$item->id] as $line)
+                                <div>{{ $line['name'] }} {{ number_format((float) $line['amount'], 2) }}{{ isset($line['by']) ? ', added by ' . $line['by'] : '' }}</div>
+                                @endforeach
+                            </div>
                         </td>
                         <td>
                             @if($item->employee->department ?? null)
@@ -208,6 +214,7 @@
                                     data-item-id="{{ $item->id }}"
                                     data-employee="{{ $item->employee->display_name ?? '' }}"
                                     data-lines="{{ json_encode($adjustmentLines[$item->employee_id] ?? []) }}"
+                                    data-version="{{ $adjustmentVersions[$item->employee_id] ?? \App\Models\PayrollAdjustment::version(collect()) }}"
                                     title="Edit Adjustments">
                                 <i class="bi bi-pencil"></i>
                             </button>
@@ -314,6 +321,7 @@
                     <i class="bi bi-trash"></i>
                 </button>
             </div>
+            <div class="col-12 ps-0 small text-muted adj-by d-none"></div>
             <div class="col-12 ps-0 small text-danger adj-line-error d-none"></div>
         </div>
     </template>
@@ -359,6 +367,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (line.id) row.dataset.id = line.id;
         row.querySelector('.adj-name').value = line.name || '';
         row.querySelector('.adj-amount').value = line.amount || '';
+        if (line.by) {
+            row.querySelector('.adj-by').textContent = 'Added by ' + line.by;
+            row.querySelector('.adj-by').classList.remove('d-none');
+        }
         row.querySelector('.adj-amount').addEventListener('input', refresh);
         row.querySelector('.adj-remove').addEventListener('click', () => { row.remove(); refresh(); });
         linesBox.appendChild(row);
@@ -422,7 +434,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 'X-CSRF-TOKEN': csrfToken,
                 'Accept': 'application/json',
             },
-            body: JSON.stringify({ payroll_item_id: itemId, lines: lines })
+            body: JSON.stringify({ payroll_item_id: itemId, version: currentButton.dataset.version, lines: lines })
         })
         .then(r => {
             if (r.status === 403) throw new Error('Payroll run is finalized.');
@@ -436,6 +448,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 cell.title = data.lines.map(l => l.name + ': ' + money(Math.round(parseFloat(l.amount) * 100))).join(' | ');
                 document.getElementById('final-' + itemId).textContent = data.final_pay;
                 currentButton.dataset.lines = JSON.stringify(data.lines);
+                currentButton.dataset.version = data.version;
+                // A held line is not in the pay, so it is only in this window.
+                document.getElementById('adj-lines-' + itemId).replaceChildren(...(data.held ? [] : data.lines).map(l => {
+                    const line = document.createElement('div');
+                    line.textContent = l.name + ' ' + money(Math.round(parseFloat(l.amount) * 100)) + (l.by ? ', added by ' + l.by : '');
+                    return line;
+                }));
                 const held = document.getElementById('adjustmentsHeld');
                 held.textContent = data.held || '';
                 held.classList.toggle('d-none', !data.held);

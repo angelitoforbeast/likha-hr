@@ -7,6 +7,7 @@
 @php
     $role = auth()->user()->role;
     $opensPayroll = \App\Models\FeaturePermission::canAccessNav($role, 'nav_payroll');
+    $addsLines = \App\Models\FeaturePermission::canAddPayrollLines($role);
     $checksExcel = \App\Models\FeaturePermission::canCheckPayrollExcel($role);
 @endphp
 <div class="d-flex justify-content-between mb-3">
@@ -49,6 +50,11 @@
                         @if($opensPayroll)
                         <a href="{{ route('payroll.show', $run) }}" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-eye"></i> View
+                        </a>
+                        @endif
+                        @if($addsLines && !$run->isFinal())
+                        <a href="{{ route('payroll.additions', $run) }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-plus-slash-minus"></i> Additions and deductions
                         </a>
                         @endif
                         @if($checksExcel)

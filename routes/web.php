@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\PayrollAdditionsController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PayrollExcelCheckController;
 use App\Http\Controllers\EmployeeController;
@@ -90,10 +91,10 @@ Route::middleware('auth')->group(function () {
     });
 
     // Payroll (Phase 4)
-    // Spec 023: HR may create a run and check the Excel against it; none of these shows pay
+    // Specs 023 and 025: HR may create a run, check the Excel against it and add lines; none of these shows pay
     // to someone without nav_payroll. Everything else of a run needs nav_payroll itself.
     Route::get('/payroll', [PayrollController::class, 'index'])->name('payroll.index')
-        ->middleware('feature:nav_payroll,payroll_create,payroll_excel_check');
+        ->middleware('feature:nav_payroll,payroll_create,payroll_excel_check,payroll_adjustments');
     Route::middleware('feature:nav_payroll,payroll_create')->group(function () {
         Route::get('/payroll/create', [PayrollController::class, 'create'])->name('payroll.create');
         Route::post('/payroll', [PayrollController::class, 'store'])->name('payroll.store');
@@ -101,6 +102,10 @@ Route::middleware('auth')->group(function () {
     Route::middleware('feature:nav_payroll,payroll_excel_check')->group(function () {
         Route::get('/payroll/{run}/check-excel', [PayrollExcelCheckController::class, 'form'])->name('payroll.check-excel');
         Route::post('/payroll/{run}/check-excel', [PayrollExcelCheckController::class, 'check'])->name('payroll.check-excel.run');
+    });
+    Route::middleware('feature:payroll_adjustments')->group(function () {
+        Route::get('/payroll/{run}/additions', [PayrollAdditionsController::class, 'edit'])->name('payroll.additions');
+        Route::post('/payroll/{run}/additions', [PayrollAdditionsController::class, 'save'])->name('payroll.additions.save');
     });
     Route::middleware('feature:nav_payroll')->group(function () {
         Route::get('/payroll/{run}', [PayrollController::class, 'show'])->name('payroll.show');

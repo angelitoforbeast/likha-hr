@@ -101,7 +101,7 @@ class PermissionAndReleaseTest extends HrAdjustmentsTestCase
         $version = $this->person($this->lito)['version'];
         $this->nov->update(['status' => 'final']);
         $before = $this->wholeDatabase();
-        $this->assertStringNotContainsString('/additions', $this->actingAs($this->h)->get('/payroll')->assertStatus(200)->getContent());
+        $this->assertStringNotContainsString("/payroll/{$this->nov->id}/additions", $this->actingAs($this->h)->get('/payroll')->assertStatus(200)->getContent());
         $this->page()->assertRedirect('/payroll')->assertSessionHas('error');
         $this->saveHr($this->lito, [], null, $version)->assertStatus(403)->assertJson(['success' => false]);
         $this->assertSame($before, $this->wholeDatabase());

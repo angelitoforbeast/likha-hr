@@ -196,7 +196,7 @@ class NoPayAnywhereTest extends ExcelCheckTestCase
         DB::statement("CREATE TRIGGER full BEFORE UPDATE ON payroll_items BEGIN SELECT RAISE(ABORT, 'disk full'); END");
         $before = $this->wholeDatabase();
         foreach (['text/html', 'application/json'] as $accept) {
-            $this->assertClean($save($this->h, $nena->id, [$line], $version, $accept)->assertStatus(500), 'error while saving');
+            $this->assertClean($save($this->h, $nena->id, [$line, $line], $version, $accept)->assertStatus(500), 'error while saving');
         }
         $this->assertSame($before, $this->wholeDatabase());
         $this->assertStringContainsString('A payroll statement failed in the database', implode($this->logged));

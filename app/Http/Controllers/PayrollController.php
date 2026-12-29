@@ -10,6 +10,8 @@ use App\Models\PayrollAdjustment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Services\MissingStatusService;
+use App\Services\PayrollAdjustmentRefused;
+use App\Services\PayrollAdjustmentService;
 use App\Services\PayrollMinutes;
 use App\Services\PayrollRunRefused;
 use App\Services\PayrollService;
@@ -162,13 +164,17 @@ class PayrollController extends Controller
         // a save will change; names used before are offered while typing.
         $adjustmentsReady = PayrollAdjustment::ready();
         $canEdit = $adjustmentsReady && !$run->isFinal();
-        $adjustmentLines = !$canEdit ? collect() : PayrollAdjustment::linesForCutoff(
+        $adjustmentRows = !$adjustmentsReady ? collect() : PayrollAdjustment::linesForCutoff(
             $run->cutoff_start->format('Y-m-d'),
             $run->cutoff_end->format('Y-m-d')
-        )->map(fn ($rows) => PayrollAdjustment::forModal($rows));
+        );
+        $adjustmentLines = $adjustmentRows->map(fn ($rows) => PayrollAdjustment::forModal($rows));
+        $adjustmentVersions = $adjustmentRows->map(fn ($rows) => PayrollAdjustment::version($rows));
+        // Spec 025: who added each line the run pays, under the name.
+        $paidLines = $items->mapWithKeys(fn ($item) => [$item->id => PayrollAdjustment::withAuthors($item->adjustmentLines(), $adjustmentRows[$item->employee_id] ?? collect())]);
         $adjustmentNames = $canEdit ? PayrollAdjustment::nameSuggestions() : collect();
 
-        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'withoutStatus', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentNames'));
+        return view('payroll.show', compact('run', 'items', 'minutes', 'totals', 'departments', 'pendingRequests', 'withoutStatus', 'adjustmentsReady', 'canEdit', 'adjustmentLines', 'adjustmentVersions', 'paidLines', 'adjustmentNames'));
     }
 
     /**
@@ -226,14 +232,7 @@ class PayrollController extends Controller
     /**
      * Save the adjustment lines of one payroll item: the request carries the whole set of
      * lines for that employee and cutoff ({id?, name, amount}); lines left out are removed.
-     *
-     * Dual-write:
-     *   1. Master payroll_adjustments (source of truth, one row per line, keyed by
-     *      employee + cutoff — survives run deletion and recompute). Each create, update
-     *      and delete goes through the model so the audit log records who, when, old → new.
-     *   2. payroll_items snapshot for THIS run (immediate feedback)
-     * Other runs' snapshots are left alone; a Recompute is needed for
-     * them to pick up the new master lines.
+     * "version" is what the page was opened with, so a line HR entered meanwhile is not lost.
      */
     public function saveAdjustment(Request $request, PayrollRun $run)
     {
@@ -246,118 +245,21 @@ class PayrollController extends Controller
 
         $request->validate([
             'payroll_item_id' => 'required|integer',
-            'lines'           => 'present|array|max:' . PayrollAdjustment::MAX_LINES,
-            'lines.*'         => 'array',
-            'lines.*.id'      => 'nullable|integer|distinct',
-            // A name is one line of visible text on a payslip and in a CSV header: no control or
-            // invisible formatting characters (bidi overrides, zero-width, line separators) and at
-            // least one character that is not a space.
-            'lines.*.name'    => ['bail', 'required', 'string', 'max:' . PayrollAdjustment::MAX_NAME, 'not_regex:/[\p{Cc}\p{Cf}\x{2028}\x{2029}]/u', 'regex:/[^\p{Z}\s]/u'],
-            // At most 7 whole digits: longer numbers would overflow when turned into centavos.
-            'lines.*.amount'  => ['bail', 'required', 'numeric', 'regex:/^[+-]?\d{1,7}(\.\d{1,2})?$/', function ($attribute, $value, $fail) {
-                $cents = PayrollAdjustment::toCents($value);
-                if ($cents === 0) {
-                    $fail('An adjustment line cannot be zero.');
-                } elseif (abs($cents) > PayrollAdjustment::MAX_AMOUNT_CENTS) {
-                    $fail('An adjustment line cannot be more than ₱1,000,000.00 either way.');
-                }
-            }],
-        ], [
-            'lines.*.name.required' => 'Every line needs a name.',
-            'lines.*.name.max'      => 'A line name can be at most ' . PayrollAdjustment::MAX_NAME . ' characters.',
-            'lines.*.name.regex'    => 'A line name must be a single line of text.',
-            'lines.*.name.not_regex' => 'A line name must be a single line of text, without invisible characters.',
-            'lines.*.amount.regex'  => 'An amount can have at most 2 decimals.',
-        ]);
+            'version'         => 'nullable|string',
+        ] + PayrollAdjustmentService::rules(), PayrollAdjustmentService::messages());
 
         $item = PayrollItem::where('id', $request->payroll_item_id)
             ->where('payroll_run_id', $run->id)
             ->firstOrFail();
+        $wanted = collect($request->input('lines'))->map(fn ($line) => PayrollAdjustmentService::line($line, $line['amount']));
 
-        $cutoffStart = $run->cutoff_start->format('Y-m-d');
-        $cutoffEnd   = $run->cutoff_end->format('Y-m-d');
-        $wanted = collect($request->input('lines'))->map(fn ($line) => [
-            'id'     => isset($line['id']) ? (int) $line['id'] : null,
-            'name'   => trim((string) $line['name']),
-            'amount' => number_format(PayrollAdjustment::toCents($line['amount']) / 100, 2, '.', ''),
-        ]);
-
-        $result = \DB::transaction(function () use ($run, $item, $cutoffStart, $cutoffEnd, $wanted) {
-            // Read again under a lock: the run may have been finalized, or recomputed, meanwhile.
-            abort_if(PayrollRun::whereKey($run->id)->lockForUpdate()->firstOrFail()->isFinal(), 403, 'Payroll run is finalized. Cannot edit.');
-            $item = PayrollItem::whereKey($item->id)->lockForUpdate()->firstOrFail();
-
-            $existing = PayrollAdjustment::where('employee_id', $item->employee_id)
-                ->whereDate('cutoff_start', $cutoffStart)
-                ->whereDate('cutoff_end', $cutoffEnd)
-                ->where('amount', '!=', 0)
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-
-            // A line id must be one of this employee's lines in this cutoff, never another's.
-            $foreign = $wanted->pluck('id')->filter()->reject(fn ($id) => $existing->has($id));
-            if ($foreign->isNotEmpty()) {
-                return null;
-            }
-
-            $keptIds = $wanted->pluck('id')->filter()->all();
-            foreach ($existing as $id => $row) {
-                if (!in_array($id, $keptIds, true)) {
-                    $row->delete();
-                }
-            }
-            foreach ($wanted as $line) {
-                if ($line['id'] !== null) {
-                    $row = $existing[$line['id']];
-                    // The old note named the line before it was itemized; once renamed it no longer applies.
-                    if ($line['name'] !== $row->lineName()) {
-                        $row->notes = null;
-                    }
-                    $row->fill(['name' => $line['name'], 'amount' => $line['amount']])->save();
-                } else {
-                    PayrollAdjustment::create([
-                        'employee_id'  => $item->employee_id,
-                        'cutoff_start' => $cutoffStart,
-                        'cutoff_end'   => $cutoffEnd,
-                        'name'         => $line['name'],
-                        'amount'       => $line['amount'],
-                    ]);
-                }
-            }
-
-            $rows = PayrollAdjustment::rowsFor($item->employee_id, $cutoffStart, $cutoffEnd);
-            // Spec 024: held while no employment status covers the cutoff; a recompute after the
-            // status is set adds them.
-            $held = PayrollItem::notPaidWithoutStatus($item->daily_breakdown);
-            $lines = $held ? null : PayrollAdjustment::snapshot($rows);
-            $adjustments = PayrollAdjustment::sumOf($lines);
-
-            // Final Pay = Gross Pay + Earnings - Deductions + Adjustments
-            $finalPay = round(
-                (float) $item->gross_pay
-                + (float) $item->total_earnings
-                - (float) $item->total_deductions
-                + $adjustments,
-                2
-            );
-
-            // Snapshot this run's payroll_item (other runs untouched)
-            $item->update([
-                'adjustments'      => $adjustments,
-                'adjustment_lines' => $lines,
-                'final_pay'        => max(0, $finalPay),
-                'notes'            => PayrollAdjustment::notesFor($rows),
-            ]);
-
-            return ['rows' => $rows, 'adjustments' => $adjustments, 'final_pay' => max(0, $finalPay), 'held' => $held && PayrollAdjustment::snapshot($rows) !== null];
-        });
-
-        if ($result === null) {
+        try {
+            $result = (new PayrollAdjustmentService())->save($run, ['id' => $item->id], $wanted, $request->input('version'), false);
+        } catch (PayrollAdjustmentRefused $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'A line does not belong to this employee and cutoff. Reload the page and try again.',
-            ], 422);
+                'message' => $e->getMessage() . ($e->status === 409 ? ' Reload the page to see them.' : ''),
+            ], $e->status);
         }
 
         return response()->json([
@@ -365,6 +267,7 @@ class PayrollController extends Controller
             'adjustments' => number_format($result['adjustments'], 2, '.', ''),
             'final_pay'   => number_format($result['final_pay'], 2),
             'lines'       => PayrollAdjustment::forModal($result['rows']),
+            'version'     => PayrollAdjustment::version($result['rows']),
             'held'        => $result['held'] ? PayrollService::ADJUSTMENTS_HELD : null,
         ]);
     }

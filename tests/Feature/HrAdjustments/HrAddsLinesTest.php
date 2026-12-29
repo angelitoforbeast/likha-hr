@@ -39,9 +39,17 @@ class HrAddsLinesTest extends HrAdjustmentsTestCase
 
     public function test_s_025_1_1_check_with_excel_is_offered(): void
     {
-        $this->assertStringContainsString("/payroll/{$this->nov->id}/check-excel\"", $this->page()->getContent());
-        $this->permission('hr_staff', 'payroll_excel_check', false);
         $this->assertStringNotContainsString('/check-excel', $this->page()->getContent());
+        $this->saveHr($this->lito, [self::add('Bonus', '5')])->assertStatus(200);
+        $html = $this->page()->getContent();
+        $this->assertStringContainsString('Saved for Lito Ramos.', $this->text($html));
+        $this->assertStringContainsString("/payroll/{$this->nov->id}/check-excel\"", $html);
+
+        $this->permission('hr_staff', 'payroll_excel_check', false);
+        $this->saveHr($this->lito, [])->assertStatus(200);
+        $html = $this->page()->getContent();
+        $this->assertStringContainsString('Saved for Lito Ramos.', $this->text($html));
+        $this->assertStringNotContainsString('/check-excel', $html);
     }
 
     public function test_s_025_1_2_change_and_remove(): void

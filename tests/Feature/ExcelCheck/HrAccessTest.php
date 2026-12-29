@@ -126,6 +126,7 @@ class HrAccessTest extends ExcelCheckTestCase
 
     public function test_s_023_5_5_each_permission_alone(): void
     {
+        $this->permission('hr_staff', 'payroll_adjustments', false); // spec 025, opens the list too
         $this->permission('hr_staff', 'payroll_excel_check', false);
         $list = $this->actingAs($this->h)->get('/payroll')->assertStatus(200)->getContent();
         $this->assertStringNotContainsString('Check with Excel', $list);

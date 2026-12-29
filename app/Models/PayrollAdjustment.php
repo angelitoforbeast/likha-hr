@@ -30,6 +30,7 @@ class PayrollAdjustment extends Model
     public const MAX_NAME = 60;
     public const MAX_AMOUNT_CENTS = 100000000; // ₱1,000,000.00 per line
     public const MAX_LINES = 50;
+    public const NO_AUTHORS = 'Payroll is being updated. Additions and deductions cannot be changed here until the update is finished. Nothing was changed. Please try again later.';
     public const NOT_READY = 'Payroll is being updated. Adjustments cannot be saved and payroll cannot be computed until the update is finished. Nothing was changed. Please try again later.';
 
     protected $fillable = [
@@ -39,6 +40,7 @@ class PayrollAdjustment extends Model
         'name',
         'amount',
         'notes',
+        'created_by',
     ];
 
     protected $casts = [
@@ -50,6 +52,43 @@ class PayrollAdjustment extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /** Who entered the line first (spec 025); null for lines from before that was kept. */
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Whether the database keeps who entered a line. Until then only the run page of the CEO saves. */
+    public static function hasAuthors(): bool
+    {
+        return Schema::hasColumn('payroll_adjustments', 'created_by');
+    }
+
+    /** The users whose lines HR sees and changes: those who may not open the payroll itself. @return int[] */
+    public static function hrAuthors(): array
+    {
+        $roles = User::distinct()->pluck('role')->reject(fn ($role) => FeaturePermission::canAccessNav((string) $role, 'nav_payroll'));
+
+        return User::whereIn('role', $roles)->pluck('id')->all();
+    }
+
+    /** The lines HR entered. Every other line, also an old one without an author, counts as the CEO's. */
+    public static function ofHr(Collection $rows, array $hrAuthors): Collection
+    {
+        return $rows->filter(fn ($row) => $row->created_by !== null && in_array((int) $row->created_by, $hrAuthors, true));
+    }
+
+    /**
+     * What a page was opened with, to tell on saving whether the lines changed meanwhile. For HR
+     * it is made from the lines HR entered and only the number of the others.
+     */
+    public static function version(Collection $rows, int $others = 0): string
+    {
+        $lines = $rows->filter->isLine()->sortBy('id')->map(fn ($row) => [$row->id, $row->lineName(), self::toCents($row->amount)])->values();
+
+        return sha1((string) json_encode([$lines, $others]));
     }
 
     /**
@@ -82,10 +121,10 @@ class PayrollAdjustment extends Model
             ->get();
     }
 
-    /** The lines of every employee for a cutoff, grouped by employee id, for the run page. */
+    /** The lines of every employee for a cutoff, grouped by employee id. */
     public static function linesForCutoff(string $cutoffStart, string $cutoffEnd): Collection
     {
-        return static::where('amount', '!=', 0)
+        return static::with('author')->where('amount', '!=', 0)
             ->whereDate('cutoff_start', $cutoffStart)
             ->whereDate('cutoff_end', $cutoffEnd)
             ->orderBy('id')
@@ -93,10 +132,14 @@ class PayrollAdjustment extends Model
             ->groupBy('employee_id');
     }
 
-    /** Names used before anywhere in the company, most used first, offered while typing. */
-    public static function nameSuggestions(int $limit = 200): Collection
+    /**
+     * Names used before anywhere in the company, most used first, offered while typing; for HR
+     * only from the lines HR entered, because a name can hold an amount.
+     */
+    public static function nameSuggestions(int $limit = 200, ?array $authors = null): Collection
     {
         return static::whereNotNull('name')
+            ->when($authors !== null, fn ($query) => $query->whereIn('created_by', $authors))
             ->select('name')
             ->groupBy('name')
             ->orderByRaw('COUNT(*) DESC')
@@ -145,7 +188,7 @@ class PayrollAdjustment extends Model
         return $notes->isEmpty() ? null : mb_substr($notes->implode('; '), 0, 1000);
     }
 
-    /** The lines as the edit modal needs them: id, name and the amount with two decimals. */
+    /** The lines as the edit modal needs them: id, name, the amount with two decimals, and who added it when known. */
     public static function forModal(Collection $rows): array
     {
         return $rows->filter->isLine()
@@ -153,9 +196,30 @@ class PayrollAdjustment extends Model
                 'id'     => $row->id,
                 'name'   => $row->lineName(),
                 'amount' => number_format(self::toCents($row->amount) / 100, 2, '.', ''),
-            ])
+            ] + $row->addedBy())
             ->values()
             ->all();
+    }
+
+    /** @return array{by?: string} nothing for a line from before the author was kept */
+    private function addedBy(): array
+    {
+        return $this->created_by === null ? [] : ['by' => $this->author?->name ?? 'a deleted account'];
+    }
+
+    /**
+     * The lines a run pays (its snapshot, which has no author), each with who added it: found in
+     * the cutoff's lines by name and amount, else by name when the amount changed since.
+     */
+    public static function withAuthors(array $lines, Collection $rows): array
+    {
+        return array_map(function ($line) use (&$rows) {
+            $named = $rows->filter(fn ($row) => $row->lineName() === (string) $line['name']);
+            $row = $named->first(fn ($row) => self::toCents($row->amount) === self::toCents($line['amount'])) ?? $named->first();
+            $rows = $rows->reject(fn ($other) => $row && $other->id === $row->id);
+
+            return $line + ($row ? $row->addedBy() : []);
+        }, $lines);
     }
 
     /**

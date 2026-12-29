@@ -1,0 +1,5 @@
+# Full suite at c739242 (specs 025 and 026 on top of 05e8417), one process, 2026-12-29
+# Tests: 771, Assertions: 212118, Failures: 1 (ApprovalsPageTest.php, the known date-bound one)
+# Failed:
+ [ ] S-10.1 the nav shows the count of entries and the list shows each entry in full
+# Passed: 770

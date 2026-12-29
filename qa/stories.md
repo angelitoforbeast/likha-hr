@@ -878,6 +878,68 @@ As HR, I want to upload the payroll Excel and be told who is not the same and wh
 | S-023.5.7 | edge | The migration adds six rows once, keeps a setting of the CEO, and its way back removes them | `HrAccessTest::test_s_023_5_7_the_six_rows` | Passed · 2026-12-29 · auto |
 | S-023.6 | edge | 390 and 1366 px without sideways scroll | looked at in a browser | Passed · 2026-12-29 · manual |
 
+## Slice 025 – HR adds lines to a payroll without seeing the pay
+
+Slice 025: 28 tests, 0 failed, 0 blocked, 0 skipped
+
+Tests live in `tests/Feature/HrAdjustments/`, and `ExcelCheck/NoPayAnywhereTest` covers the new page too.
+
+### S-025.1 HR adds a line (P1)
+As HR, I want to enter double pay, rent and other amounts myself, so that they are in the payroll without the CEO typing them.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-025.1.1 | happy | HR opens the page from the list and adds an addition and a deduction: the draft is what the same save by the CEO gives, the audit log has it, and Check with Excel is offered | `HrAddsLinesTest::test_s_025_1_1_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-025.1.2 | happy | HR changes and removes a line | `HrAddsLinesTest::test_s_025_1_2_change_and_remove` | Passed · 2026-12-29 · auto |
+| S-025.1.3 | happy | The lines survive a recompute and a new run; a page opened before the recompute still saves | `HrAddsLinesTest::test_s_025_1_3_recompute_and_a_new_run` | Passed · 2026-12-29 · auto |
+| S-025.1.4 | negative | No name, 0, a sign, 3 decimals, too large, too many with the CEO's: a plain message, nothing saved; what was typed stays | `HrAddsLinesTest::test_s_025_1_4_*` (2 tests); what was typed looked at in a browser | Passed · 2026-12-29 · auto |
+| S-025.1.5 | edge | No employment status: the line is kept and said to be held | `HrAddsLinesTest::test_s_025_1_5_held_without_an_employment_status` | Passed · 2026-12-29 · auto |
+| S-025.1.6 | edge | HR Staff and Admin see and change each other's lines | `HrAddsLinesTest::test_s_025_1_6_hr_users_share_their_lines` | Passed · 2026-12-29 · auto |
+| S-025.1.7 | edge | Someone else changed the lines meanwhile, on HR's page or the CEO's, or the run was finalized: nothing is saved and it is said | `HrAddsLinesTest::test_s_025_1_7_*` (3 tests) | Passed · 2026-12-29 · auto |
+
+### S-025.2 HR sees no pay (P1)
+As the owner, I want HR to enter amounts without seeing anyone's pay or my own lines.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-025.2.1 | negative | Page, answers, errors, headers, messages and log hold no pay of the site and nothing of a CEO line, also when the database fails | `NoPayAnywhereTest::test_s_025_2_1_additions_and_deductions` | Passed · 2026-12-29 · auto |
+| S-025.2.2 | negative | Every other payroll address stays 403 | `NoPayAnywhereTest::test_s_023_5_2_*`, `HrAccessTest::test_s_023_5_2_*` | Passed · 2026-12-29 · auto |
+| S-025.2.3 | happy | Only how many lines the CEO added is said; names offered are only those of HR | `HrSeesNoPayTest::test_s_025_2_3_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-025.2.4 | negative | A CEO line, another person's, another cutoff, a person outside the run, a made-up author: refused or ignored, nothing changed, and the answer is the same for each | `HrSeesNoPayTest::test_s_025_2_4_*` (2 tests) | Passed · 2026-12-29 · auto |
+| S-025.2.5 | edge | HTML in a name is text; the browser keeps no copy of the page; lines of a deleted account are not shown | `HrSeesNoPayTest::test_a_line_name_*`, `test_the_page_*`, `test_lines_of_*` | Passed · 2026-12-29 · auto |
+
+### S-025.3 The CEO sees who added what (P1)
+As the owner, I want to see who added each line before I finalize.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-025.3.1 | happy | The run page shows the author of each line, also a held one and on a final run; an old line has none | `CeoSeesAuthorsTest::test_s_025_3_1_*` (3 tests) | Passed · 2026-12-29 · auto |
+| S-025.3.2 | happy | The CEO changes and removes a line of HR; the author stays | `CeoSeesAuthorsTest::test_s_025_3_2_*` | Passed · 2026-12-29 · auto |
+| S-025.3.3 | edge | Payslip, print and CSV have no author | `CeoSeesAuthorsTest::test_s_025_3_3_no_author_on_the_files` | Passed · 2026-12-29 · auto |
+
+### S-025.4 Permission and release (P1)
+As the owner, I want to switch this on and off, and to release it without stopping payroll.
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-025.4.1 | edge | Off: no button, 403. On alone: the list and this page only | `PermissionAndReleaseTest::test_s_025_4_1_*` | Passed · 2026-12-29 · auto |
+| S-025.4.2 | edge | The migration adds its rows once, keeps a setting, and its way back removes rows and column | `PermissionAndReleaseTest::test_s_025_4_2_the_migration` | Passed · 2026-12-29 · auto |
+| S-025.4.3 | edge | Before the migration: the new page says payroll is being updated, the CEO's page works as before | `PermissionAndReleaseTest::test_s_025_4_3_*` | Passed · 2026-12-29 · auto |
+| S-025.4.4 | negative | A final run: refused, no button | `PermissionAndReleaseTest::test_s_025_4_4_a_final_run` | Passed · 2026-12-29 · auto |
+| S-025.5 | edge | 390 and 1366 px without sideways scroll | looked at in a browser | Passed · 2026-12-29 · manual |
+
+## Slice 026 – The Excel check adds the SUMMARY rows of one person
+
+Slice 026: 5 tests, 0 failed, 0 blocked, 0 skipped
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-026.1 | happy | Two rows that add up to the two tabs: only the note, once | `SummaryRowsTest::test_s_026_1_*` | Passed · 2026-12-29 · auto |
+| S-026.2 | negative | Only one of the tabs' amounts: said once | `SummaryRowsTest::test_s_026_2_*` | Passed · 2026-12-29 · auto |
+| S-026.3 | negative | Another sum: both amounts, once | `SummaryRowsTest::test_s_026_3_*` | Passed · 2026-12-29 · auto |
+| S-026.4 | edge | A zero or empty second row counts as nothing | `SummaryRowsTest::test_s_026_4_*` | Passed · 2026-12-29 · auto |
+| S-026.5 | negative | One tab listed twice is reported | `SummaryRowsTest::test_s_026_5_*` | Passed · 2026-12-29 · auto |
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -907,3 +969,6 @@ As HR, I want to upload the payroll Excel and be told who is not the same and wh
 - [ ] S-022.1 On HR's account: the count in the menu, Fix now, one row saved and undone (production, after release)
 - [ ] S-023.5 After the release and the migration: HR's own account sees Payroll, Create and Check with Excel, uploads the cutoff's Excel, and gets 403 on the run page (production)
 - [ ] S-023.2 The CEO checks the same Excel and sees both totals and the difference (production)
+- [ ] S-025.1 After the release and the migration: HR adds a line to a draft on their own account and on a phone, and gets 403 on the run page (production)
+- [ ] S-025.3 The CEO sees that line and who added it on the run page (production)
+- [ ] S-026.1 The Excel with two SUMMARY rows for one person is checked again: the note is there once, without "only one of them" (production)

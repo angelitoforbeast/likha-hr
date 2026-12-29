@@ -425,6 +425,7 @@ final class PayrollWorkbook
         $columns = null;
         $group = [];
         $totals = [];
+        $amounts = [];
         foreach ($rows as $number => $cells) {
             $header = $this->headerOf($cells, ['lastname', 'firstname', 'salary']);
             if ($header) {
@@ -449,8 +450,15 @@ final class PayrollWorkbook
             } elseif ($last !== '' && $first !== '' && $kind === 'n') {
                 $key = $this->personNamed($last, $first);
                 $group[] = [$key ?? "{$last}, {$first}", $value];
-                $this->addSummary($key, "{$last}, {$first}", $value);
+                if ($key === null) {
+                    $this->problems[] = [null, "{$last}, {$first} is in SUMMARY (" . PayrollLines::peso($value) . ') but has no payslip tab.'];
+                } else {
+                    $amounts[$key][] = $value;
+                }
             }
+        }
+        foreach ($amounts as $key => $rowsOfPerson) {
+            $this->addSummary($key, $rowsOfPerson);
         }
         foreach ($this->people as $key => $person) {
             if ($person['summary'] === null && $columns) {
@@ -459,13 +467,17 @@ final class PayrollWorkbook
         }
     }
 
-    private function addSummary(?string $key, string $name, float $amount): void
+    /**
+     * One person's SUMMARY rows added together, against the payslip tabs added together: a person
+     * with two tabs has a row for each (spec 026). A row of 0.00 counts as nothing.
+     *
+     * @param float[] $amounts
+     */
+    private function addSummary(string $key, array $amounts): void
     {
-        if ($key === null) {
-            $this->problems[] = [null, "{$name} is in SUMMARY (" . PayrollLines::peso($amount) . ') but has no payslip tab.'];
-
-            return;
-        }
+        $amount = array_sum($amounts);
+        $count = count(array_filter($amounts, fn ($value) => abs($value) >= 0.005));
+        $says = 'SUMMARY says ' . PayrollLines::peso($amount) . ($count > 1 ? " ({$count} rows)" : '');
         $person = &$this->people[$key];
         $person['summary'] = round($amount, 2);
         $tabs = $person['tabs'];
@@ -474,14 +486,14 @@ final class PayrollWorkbook
         }
         if (count($tabs) > 1) {
             $names = '"' . implode('", "', array_slice($tabs, 0, -1)) . '" and "' . end($tabs) . '"';
-            $one = abs($amount - $person['net']) > 0.02 && array_filter($person['nets'], fn ($net) => abs($net - $amount) <= 0.02);
+            $one = $count === 1 && abs($amount - $person['net']) > 0.02 && array_filter($person['nets'], fn ($net) => abs($net - $amount) <= 0.02);
             $this->problems[] = [$key, ':who has ' . count($tabs) . " payslip tabs ({$names}), added together here." . match (true) {
                 (bool) $one => ' The SUMMARY tab has only one of them.',
                 abs($amount - $person['net']) <= 0.02 => '',
-                default => ' SUMMARY says ' . PayrollLines::peso($amount) . ', the tabs together say ' . PayrollLines::peso($person['net']) . '.',
+                default => " {$says}, the tabs together say " . PayrollLines::peso($person['net']) . '.',
             }];
         } else {
-            $this->problems[] = [$key, 'SUMMARY says ' . PayrollLines::peso($amount) . ' for :who, but the payslip tab says ' . PayrollLines::peso($person['net']) . '.'];
+            $this->problems[] = [$key, "{$says} for :who, but the payslip tab says " . PayrollLines::peso($person['net']) . '.'];
         }
     }
 

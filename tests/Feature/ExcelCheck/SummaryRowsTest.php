@@ -55,8 +55,11 @@ class SummaryRowsTest extends ExcelCheckTestCase
 
     public function test_s_026_4_a_zero_or_empty_row_counts_as_nothing(): void
     {
-        $zero = $this->twoTabs(['days' => 13], ['days' => 0]);
-        $empty = $this->twoTabs(['days' => 13], ['days' => 0])->replace('SUMMARY', 'D6', null);
+        $this->worker('Nena Santos');
+        $this->computeRun();
+        // With a third person Lito's two rows are in one group, rows 2 and 3, as HR has them.
+        $zero = $this->twoTabs(['days' => 13], ['days' => 0])->person('Santos, Nena');
+        $empty = $this->twoTabs(['days' => 13], ['days' => 0])->person('Santos, Nena')->replace('SUMMARY', 'D3', null);
         foreach ([$zero, $empty] as $file) {
             $needs = $this->needs($file);
             $this->assertSame(1, substr_count($needs, self::TABS));

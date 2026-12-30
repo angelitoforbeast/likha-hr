@@ -23,6 +23,7 @@ On top of d8436f3. No migration, no new route or permission.
 1. **Work on a rest day that is a regular holiday:** the work stays unpaid, and the holiday pay is now a whole day, as without attendance. It paid 0 before.
 2. **A date with a half-day SIL** keeps its old pay (out of scope).
 3. **A date before the start date** keeps its old pay.
+4. **A special holiday in the payslip's holiday detail** keeps what it held: the pay for the work, not the 30% premium. So "Total Holiday Pay" under that table is higher than the earnings lines when a special holiday was worked, as before. The net pay is right. For a follow-up.
 
 ## Release
 A push to main. Stored items change only when a draft is recomputed. Way back: d8436f3.

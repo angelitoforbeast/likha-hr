@@ -1,0 +1,12 @@
+# Full suite at 192b2e3 (spec 027 on top of d8436f3), 19 folders in parallel, 2026-12-30
+# Tests: 789 (771 before + 18 new)
+# In the parallel run 7 failed; at d8436f3, run the same way, 9 failed. All but one are
+# in tests that share stored files or timers with other folders running at the same time
+# (OtPhotos, Import, Overnight, Biometrics). Run one at a time at 192b2e3, those files pass:
+OtPhotos                               OK (22 tests, 291 assertions)
+Import/ImportCommitStoresFilterTest    OK (2 tests, 11 assertions)
+Import/ImportComputesDaysTest          OK (16 tests, 74 assertions)
+Overnight/OvernightComputeTest         OK (10 tests, 95 assertions)
+Biometrics/DuplicatesTest              OK (5 tests, 31 assertions)
+Biometrics/RefusedDatesTest            OK (6 tests, 28 assertions)
+# Left: ApprovalsPageTest::test_s_10_1_nav_count_and_list, the known date-bound one, red at d8436f3 too

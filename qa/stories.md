@@ -940,6 +940,20 @@ Slice 026: 5 tests, 0 failed, 0 blocked, 0 skipped
 | S-026.4 | edge | A zero or empty second row counts as nothing | `SummaryRowsTest::test_s_026_4_*` | Passed · 2026-12-29 · auto |
 | S-026.5 | negative | One tab listed twice is reported | `SummaryRowsTest::test_s_026_5_*` | Passed · 2026-12-29 · auto |
 
+## Slice 027 – Regular holiday pay is a whole day
+
+Slice 027: 18 tests, 0 failed, 0 blocked, 0 skipped
+
+| Case | Type | Given / When / Then | Test | Last run |
+|---|---|---|---|---|
+| S-027.1.1–1.2 | happy | Half a day, or 36 minutes late: the work follows the hours, the holiday pay is a whole day | `HolidayPayTest::test_s_027_1_*` | Passed · 2026-12-30 · auto |
+| S-027.1.3–1.4 | happy | A whole day, and not worked: as before | `HolidayPayTest::test_s_027_1_*` | Passed · 2026-12-30 · auto |
+| S-027.1.5, 1.10, 1.11 | edge | A stray punch, a rest day, a whole SIL with a punch: never less than staying at home | `HolidayPayTest::test_s_027_1_*` | Passed · 2026-12-30 · auto |
+| S-027.1.6, 1.7, 1.9, 1.12 | negative | Not eligible, special holiday, before the start date, half-day SIL: as before | `HolidayPayTest::test_s_027_1_*` | Passed · 2026-12-30 · auto |
+| S-027.1.8 | edge | Two holidays with a rate change between them: each at its own rate | `HolidayPayTest::test_s_027_1_8_*` | Passed · 2026-12-30 · auto |
+| S-027.2 | happy | The payslip detail and its words, and the Excel check, agree with that pay | `HolidayPayTest`, `HolidayPayExcelTest` | Passed · 2026-12-30 · auto |
+
+
 ## Owner checks
 
 - [ ] S-04.6 Import page: the Stats cell shows "Computed: …" when the badge turns DONE, without a reload (browser, after release)
@@ -972,3 +986,4 @@ Slice 026: 5 tests, 0 failed, 0 blocked, 0 skipped
 - [ ] S-025.1 After the release and the migration: HR adds a line to a draft on their own account and on a phone, and gets 403 on the run page (production)
 - [ ] S-025.3 The CEO sees that line and who added it on the run page (production)
 - [ ] S-026.1 The Excel with two SUMMARY rows for one person is checked again: the note is there once, without "only one of them" (production)
+- [ ] S-027.1 After the release: a new draft for Dec 11 to 25 pays the half days of Dec 25 a whole holiday pay, and nobody else changes (production)

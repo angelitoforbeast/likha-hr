@@ -1,0 +1,44 @@
+# The tests of spec 027 on the code before it (d8436f3), 2026-12-30
+Holiday Pay (Tests\Feature\HolidayPay\HolidayPay)
+ FAIL S-027.1.1 half a day on a regular holiday: 322.50 for the work and 645.00 holiday pay
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 322.5,
+ FAIL S-027.1.2 36 minutes late on a regular holiday: 596.63 for the work and 645.00 holiday pay
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 596.63,
+ pass S-027.1.3 a whole day on a regular holiday: 645.00 and 645.00, as before
+ pass S-027.1.4 a regular holiday not worked: 645.00, as before
+ FAIL S-027.1.5 a stray punch on a regular holiday: nothing for the work and 645.00 holiday pay, as much as staying at home
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 0.0,
+ pass S-027.1.6 not holiday-eligible, half a day on a regular holiday: no holiday line, as before
+ pass S-027.1.7 half a day on a special holiday: the premium stays 30% of the half, as before
+ FAIL S-027.1.8 two regular holidays, one half and one whole, with a rate change between them: each at the rate of its own date
+     -    'Regular Holiday Pay (Double Pay Premium)' => 1345.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 1022.5,
+ pass S-027.1.9 half a day on a regular holiday before the start date: pro-rated, as before
+ pass S-027.1.10 a regular holiday on a rest day pays 645.00 with or without attendance; the work on a rest day stays unpaid with data set "at home"
+ FAIL S-027.1.10 a regular holiday on a rest day pays 645.00 with or without attendance; the work on a rest day stays unpaid with data set "a stray punch"
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 0.0,
+ FAIL S-027.1.10 a regular holiday on a rest day pays 645.00 with or without attendance; the work on a rest day stays unpaid with data set "half a day"
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 0.0,
+ FAIL S-027.1.10 a regular holiday on a rest day pays 645.00 with or without attendance; the work on a rest day stays unpaid with data set "a whole day"
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 0.0,
+ FAIL S-027.1.11 a whole SIL and a stray punch on a regular holiday pay as much as the SIL without the punch
+     -    'Regular Holiday Pay (Double Pay Premium)' => 645.0,
+     +    'Regular Holiday Pay (Double Pay Premium)' => 0.0,
+ pass S-027.1.12 a half-day SIL on a regular holiday with half a day of work is out of scope: as before
+ FAIL S-027.2.1 the payslip detail holds the whole day for a regular holiday and adds up to its line; a special holiday keeps its detail
+     -    '2026-11-18' => 645.0,
+     -    '2026-11-19' => 645.0,
+     +    '2026-11-18' => 0.0,
+     +    '2026-11-19' => 322.5,
+ FAIL S-027.2.2 the payslip says that regular holiday pay is a whole day and that the special premium follows the hours
+Holiday Pay Excel (Tests\Feature\HolidayPay\HolidayPayExcel)
+ FAIL S-027.2.3 half a day on a regular holiday is 1 day of regular holiday on the site and agrees with an Excel that has 1
+     -    1 => 440.0
+     +    1 => 220.0
+Tests: 18, Assertions: 911, Failures: 11.

@@ -121,7 +121,8 @@ class HolidayOtPayTest extends HolidayOtTestCase
         $this->storedDay($this->hw, self::SPECIAL, ['08:00', null, null, '12:00'], 240, 0, 240, $this->lateLunch);
         $this->approveOvertime($this->hw, self::SPECIAL, 60);
 
-        [, $item] = $this->assertOnlyOvertimeMoved($this->hw, [self::REGULAR => self::OT_REGULAR, self::SPECIAL => self::OT_SPECIAL]);
+        // Spec 027: the holiday pay of the regular holiday is 645.00, no longer 322.50.
+        [, $item] = $this->assertOnlyOvertimeMoved($this->hw, [self::REGULAR => self::OT_REGULAR, self::SPECIAL => self::OT_SPECIAL], [self::REGULAR => 645.00]);
         $this->assertSame(240, $this->row($item, self::REGULAR)['work_mins']);
         $this->assertEquals(322.50, $this->row($item, self::REGULAR)['amount'], 'the worked half is paid as before');
     }
@@ -208,7 +209,8 @@ class HolidayOtPayTest extends HolidayOtTestCase
         $this->workedWithOvertime($this->hw, self::SPECIAL);
         $this->workedWithOvertime($this->hw, self::ORDINARY);
 
-        [, $item] = $this->assertOnlyOvertimeMoved($this->hw);
+        // Spec 027: the holiday pay of the regular holiday is 645.00, no longer 0.
+        [, $item] = $this->assertOnlyOvertimeMoved($this->hw, [], [self::REGULAR => 645.00]);
         foreach ([self::REGULAR, self::SPECIAL] as $date) {
             $row = $this->row($item, $date);
             $this->assertSame('rest_day_worked', $row['type']);

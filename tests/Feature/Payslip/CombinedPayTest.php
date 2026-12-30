@@ -43,8 +43,9 @@ class CombinedPayTest extends PayslipTestCase
         $this->makeEmployees($seed, 200);
 
         // (a) and (b) check the combined calculation as it was before spec 018 (d5c4d2f); (c)
-        // checks that 018 changed only the holiday overtime.
-        $combined = $this->models((new PayrollServiceBefore018())->calculateRun($this->nov));
+        // checks that 018 changed only the holiday overtime, and 027 only the holiday pay.
+        $values = (new PayrollServiceBefore018())->calculateRun($this->nov);
+        $combined = $this->models($values);
         $only010 = $this->itemsOf010();
         $this->assertGreaterThan(150, $combined->count());
         $this->assertSame($only010->keys()->sort()->values()->all(), $combined->keys()->sort()->values()->all());
@@ -85,14 +86,25 @@ class CombinedPayTest extends PayslipTestCase
         /* (c) spec 018: only the overtime on a holiday the employee is eligible for, from the start date and not on a rest day */
         $present = $this->models((new PayrollService())->calculateRun($this->nov));
         $this->assertSame($combined->keys()->all(), $present->keys()->all());
+        // Spec 027: with the holiday pay of a regular holiday made a whole day, worked out on its own.
+        $whole = [];
+        foreach ($values as $id => $itemValues) {
+            $whole[$id] = $this->withWholeHolidayPay($itemValues, $this->wholeHolidayPay($id, (float) $itemValues['daily_rate']));
+        }
+        $moved = array_filter($whole, fn ($itemValues, $id) => $this->cents($itemValues['final_pay']) !== $this->cents($values[$id]['final_pay']), ARRAY_FILTER_USE_BOTH);
+        $this->assertGreaterThan(20, count($moved), 'the holiday pay of spec 027 is exercised');
+        $whole = $this->models($whole);
         $holidayOt = 0;
         $carried = 0;
         foreach ($present as $id => $new) {
-            $old = $combined[$id];
+            $old = $whole[$id];
             $name = "seed {$seed}, employee {$id}";
             $expected = $this->holidayOtChange($id, (float) $old->daily_rate);
             $holidayOt += $expected ? 1 : 0;
-            foreach (array_diff($new->getFillable(), ['ot_pay', 'gross_pay', 'final_pay', 'daily_breakdown']) as $field) {
+            // To the cent: a line of two holidays is a sum of floats.
+            $cents = fn (PayrollItem $item) => array_map(fn ($line) => ['amount' => $this->cents($line['amount'])] + $line, $item->earnings_breakdown);
+            $this->assertSame(json_encode($cents($old)), json_encode($cents($new)), "{$name}: earnings_breakdown (027)");
+            foreach (array_diff($new->getFillable(), ['ot_pay', 'gross_pay', 'final_pay', 'daily_breakdown', 'earnings_breakdown']) as $field) {
                 $this->assertSame(json_encode($old->{$field}), json_encode($new->{$field}), "{$name}: {$field} (018)");
             }
             $difference = array_sum(array_column($expected, 'cents'));
@@ -168,6 +180,29 @@ class CombinedPayTest extends PayslipTestCase
     private function cents(mixed $amount): int
     {
         return PayrollAdjustment::toCents($amount);
+    }
+
+    /**
+     * Spec 027, worked out on its own: the regular holidays with an attendance row, from the start
+     * date, that the employee is eligible for and that have no half-day SIL => that day's rate.
+     *
+     * @return array<string, float>
+     */
+    private function wholeHolidayPay(int $id, float $itemRate): array
+    {
+        $employee = Employee::find($id);
+        $halfSil = DB::table('sil_applications')->where('employee_id', $id)->where('days', '<', 1)->pluck('sil_date')
+            ->map(fn ($date) => substr($date, 0, 10))->all();
+        $pay = [];
+        foreach (DB::table('attendance_days')->where('employee_id', $id)->orderBy('work_date')->pluck('work_date') as $date) {
+            $date = substr($date, 0, 10);
+            if (in_array($date, ['2026-11-12', '2026-11-23'], true) && $date >= $this->made[$id]['start']
+                && $employee->isHolidayEligibleForDate($date) && !in_array($date, $halfSil, true)) {
+                $pay[$date] = EmployeeRate::getActiveRate($id, $date) ?? $itemRate;
+            }
+        }
+
+        return $pay;
     }
 
     /**

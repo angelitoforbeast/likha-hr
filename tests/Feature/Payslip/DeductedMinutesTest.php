@@ -188,12 +188,20 @@ class DeductedMinutesTest extends PayslipTestCase
         $this->approveOvertime($employee, '2026-11-20', 90);
 
         [$old, $new] = $this->compare($employee, 'holidays, rest days, SIL and overtime');
-        $this->assertSamePay($old, $new);
+        // Spec 027: the holiday pay of Nov 12 is a whole day, 440.00 instead of 385.00 (420 of 480 minutes).
+        $this->assertSame(['385.00', '440.00'], [$old->total_earnings, $new->total_earnings]);
+        $this->assertSame(['2578.13', '2633.13'], [$old->final_pay, $new->final_pay]);
+        foreach (['base_pay', 'ot_pay', 'total_deductions', 'gross_pay', 'adjustments'] as $field) {
+            $this->assertSame($old->{$field}, $new->{$field}, $field);
+        }
         // Spec 018 adds only the multiplier of the overtime day.
         $withoutMultiplier = array_map(fn ($row) => array_diff_key($row, ['ot_multiplier' => true]), $new->daily_breakdown);
         $this->assertSame($old->daily_breakdown, $withoutMultiplier, 'every row is stored as before');
         $this->assertEquals(1.25, $this->row($new, '2026-11-20')['ot_multiplier']);
-        $this->assertSame($old->holiday_earnings_detail, $new->holiday_earnings_detail);
+        $detail = $old->holiday_earnings_detail;
+        $this->assertEquals(['2026-11-12', 385.00], [$detail[0]['date'], $detail[0]['guaranteed']]);
+        $detail[0]['guaranteed'] = 440;
+        $this->assertSame($detail, $new->holiday_earnings_detail);
 
         // Only the two worked SIL halves are deducted: 30 late and 30 short, and 240 short.
         $minutes = PayrollMinutes::of($new);

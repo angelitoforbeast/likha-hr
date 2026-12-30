@@ -272,6 +272,39 @@ abstract class PayslipTestCase extends ApprovalsTestCase
         }
     }
 
+    /**
+     * The values of a calculation before spec 027 with the holiday pay of 027 on the dates given
+     * (date => the whole day's rate): the amount in the holiday detail, the earnings line, and
+     * the totals. A rest day had no row in the detail before. Nothing else is touched.
+     *
+     * @param array<string, float> $wholeDays
+     */
+    protected function withWholeHolidayPay(array $values, array $wholeDays): array
+    {
+        foreach ($wholeDays as $date => $rate) {
+            $detail = array_column($values['holiday_earnings_detail'], null, 'date');
+            $more = $rate - (float) ($detail[$date]['guaranteed'] ?? 0);
+            $day = collect($values['daily_breakdown'])->firstWhere('date', $date);
+            $detail[$date] ??= [
+                'date' => $date, 'holiday_name' => 'Made-up Holiday', 'holiday_type' => 'regular', 'rate' => $rate, 'guaranteed' => null,
+                'hours_worked' => $day['hours'],
+                'hours_required' => round(Employee::find($values['employee_id'])->getShiftForDate($date)->required_work_minutes / 60, 2),
+            ];
+            $detail[$date]['guaranteed'] = $rate;
+            ksort($detail);
+            $values['holiday_earnings_detail'] = array_values($detail);
+
+            $line = array_search('Regular Holiday Pay (Double Pay Premium)', array_column($values['earnings_breakdown'], 'name'), true);
+            $this->assertNotFalse($line, "no holiday line for {$date}");
+            $values['earnings_breakdown'][$line]['amount'] = round($values['earnings_breakdown'][$line]['amount'] + $more, 2);
+            foreach (['total_earnings', 'final_pay'] as $total) {
+                $values[$total] = round($values[$total] + $more, 2);
+            }
+        }
+
+        return $values;
+    }
+
     /** The lines add up, in cents, to the stored deductions; the minutes agree with the table's rows. */
     protected function assertLinesAddUp(PayrollItem $item, string $message = ''): void
     {

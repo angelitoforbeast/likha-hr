@@ -140,7 +140,8 @@ class PayrollService
      *
      * Holiday Rules (for eligible employees):
      * - Regular Holiday + NOT worked = 100% daily rate (Holiday Pay in Earnings)
-     * - Regular Holiday + WORKED = 200% daily rate (in Earnings)
+     * - Regular Holiday + WORKED = 100% daily rate in Earnings, however long the work was, on
+     *   top of the pay for the hours worked in Basic Pay (spec 027, workedRegularHolidayPay)
      * - Special Non-Working + NOT worked = no pay, no deduction
      * - Special Non-Working + WORKED = 130% daily rate (in Earnings)
      *
@@ -291,6 +292,9 @@ class PayrollService
             $isRestDay = $employee->isDayOff($dateStr);
             $holiday = Holiday::getHolidayForDate($dateStr);
             $isHolidayEligibleForDay = $employee->isHolidayEligibleForDate($dateStr);
+            // Spec 027 leaves the regular-holiday pay of these two as it was: a date before the
+            // start date (spec 017) and a date with a half-day SIL.
+            $keepsOldHolidayPay = isset($workedBeforeStart[$dateStr]) || $silDatesInPeriod->get($dateStr)?->isHalfDay();
 
             if (isset($beforeStart[$dateStr])) {
                 // Before the start date and not worked: nothing is counted or deducted. The
@@ -367,6 +371,19 @@ class PayrollService
                     'amount'     => 0, // NOT COUNTED — rest day work
                     'not_counted' => true,
                 ];
+                // The work is not paid, but the regular holiday is, as without attendance (spec 027).
+                if ($holiday?->type === Holiday::TYPE_REGULAR && $isHolidayEligibleForDay && !$keepsOldHolidayPay) {
+                    $dayRequired = $employee->getShiftForDate($dateStr)?->required_work_minutes ?? $this->standardMinutesPerDay;
+                    $holidayEarningsDetail[] = [
+                        'date'         => $dateStr,
+                        'holiday_name' => $holiday->name ?? 'Holiday',
+                        'holiday_type' => $holiday->type,
+                        'rate'         => $dayRate,
+                        'guaranteed'   => $this->workedRegularHolidayPay($dayRate),
+                        'hours_worked' => $dayHours,
+                        'hours_required' => round($dayRequired / 60, 2),
+                    ];
+                }
                 continue; // Skip to next attendance day
             }
 
@@ -512,7 +529,10 @@ class PayrollService
                     'holiday_name' => $holiday->name ?? 'Holiday',
                     'holiday_type' => $holiday->type,
                     'rate'         => $dayRate,
-                    'guaranteed'   => $dayDailyAmount, // pro-rated holiday premium (same as basic pay portion)
+                    // A regular holiday: a whole day (spec 027). A special one: the pay for the work.
+                    'guaranteed'   => $holiday->type === Holiday::TYPE_REGULAR && !$keepsOldHolidayPay
+                        ? $this->workedRegularHolidayPay($dayRate)
+                        : $dayDailyAmount,
                     'hours_worked' => $dayHours,
                     'hours_required' => round($dayRequired / 60, 2),
                 ];
@@ -785,34 +805,17 @@ class PayrollService
         $activeBenefits = $notPaid ? collect() : $employee->getActiveBenefitsForDate($endStr);
 
         // --- Holiday Pay Earnings (for eligible employees) ---
-        // DOUBLE PAY APPROACH: Holiday worked = pro-rated premium (same as basic pay portion)
         // Basic pay (in breakdown) = pro-rated based on actual hours worked
-        // Holiday premium (here) = also pro-rated based on actual hours worked
-        // Half-day = half pay on BOTH basic and premium
+        // Regular holiday pay (here) = a whole day's rate, however long the work was (spec 027)
+        // Special holiday premium (here) = pro-rated based on actual hours worked
 
-        // Regular Holiday + WORKED = pro-rated holiday premium (same as basic pay portion)
-        // Double pay concept: basic pay (pro-rated, in breakdown) + holiday premium (pro-rated, here)
-        // Half-day = half pay on both basic AND holiday premium
+        // Regular Holiday + WORKED = the sum of the payslip's holiday detail, which has the amounts
         if ($regularHolidaysWorked > 0 && $dailyRate > 0) {
             $amount = 0;
-            $regularHolidayDatesWorked = $mandaysData['regular_holiday_dates'] ?? [];
-            foreach ($regularHolidayDatesWorked as $hDate) {
-                if (isset($attendanceDateSet[$hDate])) {
-                    $hRate = EmployeeRate::getActiveRate($employee->id, $hDate) ?? $dailyRate;
-                    // Find the actual hours worked for this holiday from daily breakdown
-                    $hPayable = 0;
-                    $hRequired = $this->standardMinutesPerDay;
-                    foreach ($dailyBreakdown as $bd) {
-                        if ($bd['date'] === $hDate && $bd['type'] === 'holiday') {
-                            $hPayable = $bd['work_mins'] ?? 0;
-                            break;
-                        }
-                    }
-                    $hShift = $employee->getShiftForDate($hDate);
-                    $hRequired = $hShift?->required_work_minutes ?? $this->standardMinutesPerDay;
-                    // Pro-rated: (actual hours / required hours) × rate
-                    $proRated = $hRequired > 0 ? round($hRate * ($hPayable / $hRequired), 2) : 0;
-                    $amount += $proRated;
+            foreach ($holidayEarningsDetail as $detail) {
+                // A date with a half-day SIL pays the work and the SIL only, as before spec 027.
+                if ($detail['holiday_type'] === Holiday::TYPE_REGULAR && !$silDatesInPeriod->get($detail['date'])?->isHalfDay()) {
+                    $amount += $detail['guaranteed'];
                 }
             }
             $earningsBreakdown[] = [
@@ -1164,6 +1167,16 @@ class PayrollService
         usort($losses, fn ($a, $b) => mb_strtolower($a['name']) <=> mb_strtolower($b['name']) ?: $a['id'] <=> $b['id']);
 
         return $losses;
+    }
+
+    /**
+     * The holiday pay of a regular holiday with an attendance row (spec 027), the one place that
+     * decides it: a whole day at the rate of that date, however long the work was, also with no
+     * payable minutes. The payslip detail holds it and the earnings line adds the detail up.
+     */
+    protected function workedRegularHolidayPay(float $dayRate): float
+    {
+        return round($dayRate * ($this->regularHolidayWorkedRate - 1.00), 2);
     }
 
     /**

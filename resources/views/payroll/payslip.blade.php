@@ -398,7 +398,7 @@
                     <th>Holiday</th>
                     <th>Type</th>
                     <th class="text-end">Hours Worked</th>
-                    <th class="text-end">Holiday Premium (Pro-rated)</th>
+                    <th class="text-end">Holiday Pay</th>
                 </tr>
             </thead>
             <tbody>
@@ -416,14 +416,14 @@
             </tbody>
             <tfoot style="background: #fff3cd; font-weight: 700; font-size: 0.78rem;">
                 <tr>
-                    <td colspan="4" class="text-end">Total Holiday Premium</td>
+                    <td colspan="4" class="text-end">Total Holiday Pay</td>
                     <td class="text-end text-success">+&#8369;{{ number_format($totalHolidayPremium, 2) }}</td>
                 </tr>
             </tfoot>
         </table>
         </div>
         <div class="small text-muted mb-2">
-            <em>Holiday premium is pro-rated based on actual hours worked (double pay). Basic pay portion is included in the daily breakdown above.</em>
+            <em>Regular holiday pay is a whole day's rate, however long the work was. The special holiday premium follows the hours worked. The pay for the work itself is in the daily breakdown above.</em>
         </div>
         @endif
 

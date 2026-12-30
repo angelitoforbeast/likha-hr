@@ -68,14 +68,16 @@ abstract class HolidayOtTestCase extends PayslipTestCase
     /**
      * Against the calculation before 018: every field is the same, except the overtime of the
      * dates given (date => its new amount). ot_pay, gross and net move by exactly the
-     * difference, and a day row with paid overtime only gains its ot_multiplier.
+     * difference, and a day row with paid overtime only gains its ot_multiplier. $wholeDays are
+     * the regular holidays whose holiday pay spec 027 made a whole day (date => that amount).
      *
      * @param array<string, float> $changed
+     * @param array<string, float> $wholeDays
      * @return array{0: array, 1: PayrollItem} the old values and the item saved now
      */
-    protected function assertOnlyOvertimeMoved(Employee $employee, array $changed = []): array
+    protected function assertOnlyOvertimeMoved(Employee $employee, array $changed = [], array $wholeDays = []): array
     {
-        $old = $this->oldValues($employee);
+        $old = $this->withWholeHolidayPay($this->oldValues($employee), $wholeDays);
         $item = $this->item($employee);
         $new = $this->newValues($employee);
         $cents = fn ($amount) => (int) round((float) $amount * 100);

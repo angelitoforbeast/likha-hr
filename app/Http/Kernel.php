@@ -56,6 +56,7 @@ class Kernel extends HttpKernel
         'auth' => \App\Http\Middleware\Authenticate::class,
         'schedule-feed.key' => \App\Http\Middleware\ScheduleFeedKey::class,
         'biometrics-feed.key' => \App\Http\Middleware\BiometricsFeedKey::class,
+        'payroll-cost-feed.key' => \App\Http\Middleware\PayrollCostFeedKey::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

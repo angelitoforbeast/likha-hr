@@ -43,4 +43,10 @@ return [
         'key' => env('BIOMETRICS_FEED_KEY'),
     ],
 
+    // Key the owner's profit page sends as X-PAYROLL-COST-KEY to read /api/payroll-costs.
+    // Empty means the feed refuses every call (spec 028).
+    'payroll_cost_feed' => [
+        'key' => env('PAYROLL_COST_FEED_KEY'),
+    ],
+
 ];

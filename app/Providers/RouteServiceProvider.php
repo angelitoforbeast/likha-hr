@@ -40,6 +40,12 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perHour(300)->by('biometrics-feed:' . hash('sha256', (string) $request->header('X-BIOMETRICS-FEED-KEY')));
         });
 
+        // The payroll cost feed read by the owner's profit page: 60 calls an hour per key.
+        // It runs after the key check, so only a valid key reaches this bucket.
+        RateLimiter::for('payroll-cost-feed', function (Request $request) {
+            return Limit::perHour(60)->by('payroll-cost-feed:' . hash('sha256', (string) $request->header('X-PAYROLL-COST-KEY')));
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BiometricsFeedController;
+use App\Http\Controllers\PayrollCostFeedController;
 use App\Http\Controllers\StaffScheduleFeedController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,12 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::middleware(['schedule-feed.key', 'throttle:schedule-feed'])
     ->get('/staff-schedule', StaffScheduleFeedController::class)
     ->name('api.staff-schedule');
+
+// Payroll cost per department and cutoff for the owner's profit page (spec 028), read-only and
+// totals only: the key first, so only a valid key is counted against its hourly limit.
+Route::middleware(['payroll-cost-feed.key', 'throttle:payroll-cost-feed'])
+    ->get('/payroll-costs', PayrollCostFeedController::class)
+    ->name('api.payroll-costs');
 
 // The office PC biometrics agent (spec 012): the key first, so only a valid key is counted
 // against its hourly limit. The status is read-only and carries no names or punches.
